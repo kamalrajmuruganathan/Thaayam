@@ -6,6 +6,7 @@ import { nouvellePartie, lancer, jouer, coupsPossibles, geometrie, pionsParCase,
 import { cle } from './moteur/plateau.js';
 import { choisirCoup } from './moteur/ia.js';
 import { analyserCoup, resumerAnalyse } from './moteur/analyse.js';
+import { problemesDuJour, verifierProbleme, jourDe } from './moteur/problemes.js';
 import { sons, sonActif, basculerSon, vibrationsActives, basculerVibrations, vibrer } from './sons.js';
 import { creerAppel, appelsPossibles } from './appel.js';
 import { nouvellePartieGuidee, lancerGuide, conseilGuide } from './moteur/guide.js';
@@ -13,7 +14,7 @@ import { niveauJoueur, trierClassement } from './moteur/classement.js';
 import { creerEnLigne, REACTIONS } from './moteur/en-ligne.js';
 import { noterFin, resumeStats, normaliserStats, statsVides } from './moteur/stats.js';
 import {
-  noterPartie, noterAnalyse, normaliserProgression, niveauDe, rangDe, etatDefis, TROPHEES,
+  noterPartie, noterAnalyse, noterProbleme, normaliserProgression, niveauDe, rangDe, etatDefis, TROPHEES,
 } from './moteur/progression.js';
 import { themePlateau, themeValide, THEMES } from './moteur/themes.js';
 import {
@@ -253,7 +254,8 @@ function courbeCote(historique) {
 function dessinerProgression() {
   const p = lireProgression();
   $('prog-entete').replaceChildren(...(p.parties ? enteteProgression(p) : [el('p', { class: 'attenue' }, t('progAucune'))]));
-  $('prog-bilan').textContent = p.parties ? t('progBilan', { p: p.parties, v: p.victoires, s: p.meilleureSerie }) : '';
+  $('prog-bilan').textContent = [p.parties ? t('progBilan', { p: p.parties, v: p.victoires, s: p.meilleureSerie }) : '',
+    p.problemes.resolus ? t('pbBilan', { n: p.problemes.resolus, s: p.problemes.serie }) : ''].filter(Boolean).join(' · ');
   $('prog-courbe').replaceChildren(p.historique.length ? courbeCote(p.historique) : el('p', { class: 'attenue petit' }, t('progAucune')));
   $('prog-defis').replaceChildren(...etatDefis(p).map((d) => el('div', { class: `defi${d.fait ? ' fait' : ''}` },
     el('div', { class: 'prog-ligne' }, el('span', {}, t(d.cle)), el('span', { class: 'attenue petit' }, d.fait ? t('progDefiFini') : `${d.valeur} / ${d.but}`)),
@@ -1095,8 +1097,105 @@ function jePeuxJouer() {
   const e = session && session.etat;
   if (!e || e.phase === 'fini' || occupe || animation) return false;
   if (session.mode === 'local') return !e.joueurs[e.tour].ordi;
+  if (session.mode === 'probleme') return !session.resultat && e.phase === 'deplacer';
   return e.tour === session.place;
 }
+
+// ---------------------------------------------------------------- problèmes du jour
+let cacheProblemes = null; // { jour, liste }
+function chargerProblemes() {
+  const jour = jourDe();
+  if (cacheProblemes && cacheProblemes.jour === jour) return cacheProblemes;
+  try {
+    const garde = JSON.parse(memoire.lire('thaayam:problemes') || 'null');
+    if (garde && garde.jour === jour && Array.isArray(garde.liste) && garde.liste.length) { cacheProblemes = garde; return garde; }
+  } catch { /* abîmé */ }
+  cacheProblemes = { jour, liste: problemesDuJour(jour) };
+  memoire.ecrire('thaayam:problemes', JSON.stringify(cacheProblemes));
+  return cacheProblemes;
+}
+
+function ouvrirProbleme(index) {
+  const c = chargerProblemes();
+  if (!c.liste.length) return;
+  const i = Math.max(0, Math.min(c.liste.length - 1, index));
+  session = { mode: 'probleme', jour: c.jour, liste: c.liste, index: i, etat: JSON.parse(JSON.stringify(c.liste[i].etat)), resultat: null };
+  aller('jeu');
+  dessinerJeu();
+}
+
+/** Texte de l'encadré du problème : consigne, puis résultat et explication. */
+function texteProbleme() {
+  const p = session.liste[session.index];
+  const nom = nomAffiche(p.etat.joueurs[p.joueur].nom);
+  const r = session.resultat;
+  if (!r) {
+    const fait = lireProgression().problemes.faits[p.id];
+    return t('pbConsigne', { nom }) + (fait !== undefined ? ` ${t('pbDejaFait')}` : '');
+  }
+  const gain = session.gainProbleme;
+  let txt = r.bon ? t('pbBravo') : t('pbRate');
+  if (r.bon && gain && gain.xp) txt += ` (+${gain.xp} XP)`;
+  if (!r.bon && r.analyse && r.analyse.motif) txt += ` ${t(r.analyse.motif, { v: r.analyse.valeur })}`;
+  if (gain) {
+    gain.defis.forEach((d) => { txt += ` ${t('gainDefi', { nom: t(d) })}`; });
+    gain.trophees.forEach((x) => { txt += ` ${t('gainTrophee', { nom: t(x) })}`; });
+  }
+  return txt;
+}
+
+function dessinerProbleme(etat, g) {
+  const actif = session && session.mode === 'probleme';
+  $('probleme').hidden = !actif;
+  if (!actif) return;
+  const p = session.liste[session.index];
+  $('probleme-titre').textContent = `${t('pbTitre')} · ${session.index + 1} / ${session.liste.length}`;
+  $('probleme-texte').textContent = texteProbleme();
+  $('probleme').className = `guide${session.resultat ? (session.resultat.bon ? ' pb-bon' : ' pb-rate') : ''}`;
+  $('btn-pb-solution').hidden = !(session.resultat && !session.resultat.bon) || session.solutionVue;
+  $('btn-pb-suivant').hidden = !session.resultat;
+  $('btn-pb-suivant').textContent = session.index + 1 < session.liste.length ? t('pbSuivant') : t('retour');
+  // Après une erreur : le meilleur coup en vert sur l'état de départ
+  if (session.solutionVue && p.meilleur) {
+    const z = zoneCase(g, 100);
+    const couche = $('plateau')._mobile || $('plateau');
+    [p.meilleur.depuis, p.meilleur.vers].forEach((pos, k) => {
+      if (pos < 0) return;
+      const c = z(cle(g.chemins[p.joueur][pos]));
+      svg('circle', { cx: c.x + c.w / 2, cy: c.y + c.w / 2, r: c.w / 2 - 8, fill: k ? 'none' : 'rgba(46,204,113,0.18)',
+        stroke: '#2ecc71', 'stroke-width': 7, 'stroke-dasharray': k ? '10 8' : '' }, couche);
+    });
+  }
+}
+$('btn-problemes').addEventListener('click', () => {
+  const b = $('btn-problemes');
+  b.disabled = true;
+  b.textContent = t('pbChargement');
+  // Laisse le bouton se redessiner avant le calcul (environ 1 seconde)
+  setTimeout(() => {
+    try {
+      const c = chargerProblemes();
+      const faits = lireProgression().problemes.faits;
+      const premier = c.liste.findIndex((p) => !(p.id in faits));
+      ouvrirProbleme(premier < 0 ? 0 : premier);
+    } finally {
+      b.disabled = false;
+      b.textContent = t('pbTitre');
+    }
+  }, 30);
+});
+$('btn-pb-suivant').addEventListener('click', () => {
+  if (!session || session.mode !== 'probleme') return;
+  if (session.index + 1 < session.liste.length) ouvrirProbleme(session.index + 1);
+  else { session = null; aller('accueil'); afficherAccueil(); }
+});
+$('btn-pb-solution').addEventListener('click', () => {
+  if (!session || session.mode !== 'probleme') return;
+  // Remet la position de départ et montre le meilleur coup
+  session.etat = JSON.parse(JSON.stringify(session.liste[session.index].etat));
+  session.solutionVue = true;
+  dessinerJeu();
+});
 
 // L'ordinateur joue tout seul, avec une petite pause pour qu'on suive.
 let minuteurOrdi = null;
@@ -1265,6 +1364,19 @@ async function appliquer(nouvelEtat) {
   const avant = session.etat;
   if (session.mode === 'local') {
     await montrer(avant, nouvelEtat);
+    return;
+  }
+  if (session.mode === 'probleme') {
+    const s0 = session;
+    const p = s0.liste[s0.index];
+    const r = verifierProbleme(p, nouvelEtat);
+    s0.resultat = r;
+    const jour = s0.jour;
+    const g = noterProbleme(lireProgression(), p.id, jour, r.bon);
+    memoire.ecrire('thaayam:progression', JSON.stringify(g.progression));
+    s0.gainProbleme = g.gain;
+    await montrer(avant, nouvelEtat);
+    if (session === s0) parler(texteProbleme());
     return;
   }
   occupe = true;
@@ -1454,6 +1566,7 @@ function dessinerJeu() {
 
   dessinerBandeau(etat, g, moi, $('jeu-joueurs'));
   dessinerPlateau(etat, g, coups);
+  dessinerProbleme(etat, g);
   if (!animation || !$('des').classList.contains('roule')) dessinerDes(etat);
 
   // Partie guidée : le conseil du moment
@@ -1470,6 +1583,7 @@ function dessinerJeu() {
   else if (session.mode === 'ligne' && etat.tour !== moi) consigne = t('tourDe', { nom: nomActif });
   else if (animation) consigne = t('pionAvance');
   else if (actif.ordi) consigne = t('reflechit', { nom: nomActif });
+  else if (session.mode === 'probleme') consigne = session.resultat ? '' : new Set(tousCoups.map((c) => c.valeur)).size > 1 ? t('choisisValeur') : t('touchePionBlanc');
   else if (etat.phase === 'lancer') consigne = session.mode === 'local' ? t('aToiLocal', { nom: nomActif }) : t('aToi');
   else if (new Set(tousCoups.map((c) => c.valeur)).size > 1) consigne = t('choisisValeur');
   else consigne = t('touchePionBlanc');
@@ -1477,7 +1591,7 @@ function dessinerJeu() {
   $('jeu-consigne').style.color = etat.phase === 'fini' ? '' : actif.couleur;
 
   $('btn-lancer').disabled = !(peut && etat.phase === 'lancer');
-  $('btn-lancer').hidden = etat.phase === 'fini';
+  $('btn-lancer').hidden = etat.phase === 'fini' || session.mode === 'probleme';
   $('btn-rejouer').hidden = !(etat.phase === 'fini' && session.mode === 'local');
   if (etat.phase !== 'fini') $('gain-partie').hidden = true;
   $('btn-revoir').hidden = !(etat.phase === 'fini' && Array.isArray(etat.histo));
@@ -1566,7 +1680,8 @@ function dessinerPlateau(etat, g, coups, plateau = $('plateau'), avecTrajet = vo
   const T = themePlateau(themeChoisi());
   const id = (nom) => `${racine.id}-${nom}`; // identifiants propres à ce dessin (plusieurs plateaux dans la page)
   // En ligne, chaque joueur voit son bras en bas, face à lui : on tourne tout le plateau
-  const angle = racine.id === 'plateau' && session && session.mode === 'ligne' ? angleVue(g, session.place) : 0;
+  const angle = racine.id === 'plateau' && session && session.mode === 'ligne' ? angleVue(g, session.place)
+    : racine.id === 'plateau' && session && session.mode === 'probleme' ? angleVue(g, session.liste[session.index].joueur) : 0;
   // Trajet d'aide : en ligne, son propre trajet ; en local, celui du joueur humain qui joue (ou du premier humain)
   const premierHumain = Math.max(0, etat.joueurs.findIndex((j) => !j.ordi));
   const qui = !(avecTrajet && session) ? null

@@ -32,6 +32,26 @@ export const PLUS = {
     '1, 5, 6 और 2 + 2 पर फिर फेंकें, फिर सारे अंक मनचाहे क्रम में चलें; Kaapal आने पर सारे रखे गए अंक चले जाते हैं',
     '1, 5, 6 සහ 2 + 2 වැටුණු විට නැවත දමා, පසුව සියලු අගයන් කැමති පිළිවෙළට ක්‍රීඩා කරන්න; Kaapal වැටුණොත් සියල්ල නැති වේ',
   ],
+  // ------------------------------------------------------------- problèmes du jour
+  pbTitre: ['🧩 Problèmes du jour', '🧩 Daily puzzles', '🧩 இன்றைய புதிர்கள்', '🧩 आज की पहेलियाँ', '🧩 අද දවසේ ප්‍රහේලිකා'],
+  pbChargement: ['Préparation des problèmes…', 'Preparing the puzzles…', 'புதிர்கள் தயாராகின்றன…', 'पहेलियाँ तैयार हो रही हैं…', 'ප්‍රහේලිකා සූදානම් කරමින්…'],
+  pbConsigne: [
+    'Tu joues {nom}. Trouve le meilleur coup !',
+    'You play {nom}. Find the best move!',
+    'நீங்கள் {nom} ஆக ஆடுகிறீர்கள். சிறந்த நகர்வைக் கண்டுபிடியுங்கள்!',
+    'आप {nom} से खेल रहे हैं। सबसे अच्छी चाल खोजें!',
+    'ඔබ {nom} ලෙස ක්‍රීඩා කරයි. හොඳම චලනය සොයන්න!',
+  ],
+  pbDejaFait: ['(déjà tenté : seul le premier essai compte)', '(already tried: only the first attempt counts)', '(ஏற்கெனவே முயன்றது: முதல் முயற்சி மட்டுமே கணக்கில்)', '(पहले ही आज़माया: सिर्फ़ पहला प्रयास गिना जाता है)', '(දැනටමත් උත්සාහ කළා: පළමු උත්සාහය පමණක් ගණන් ගැනේ)'],
+  pbBravo: ['✅ Bravo, c’est le meilleur coup !', '✅ Well done, that’s the best move!', '✅ அருமை, இதுவே சிறந்த நகர்வு!', '✅ शाबाश, यही सबसे अच्छी चाल है!', '✅ නියමයි, මෙයයි හොඳම චලනය!'],
+  pbRate: ['❌ Ce n’est pas le meilleur coup.', '❌ That’s not the best move.', '❌ இது சிறந்த நகர்வு அல்ல.', '❌ यह सबसे अच्छी चाल नहीं है।', '❌ මෙය හොඳම චලනය නොවේ.'],
+  pbVoirSolution: ['Voir la solution', 'Show the solution', 'தீர்வைப் பார்', 'हल देखें', 'විසඳුම බලන්න'],
+  pbSuivant: ['Problème suivant ▶', 'Next puzzle ▶', 'அடுத்த புதிர் ▶', 'अगली पहेली ▶', 'ඊළඟ ප්‍රහේලිකාව ▶'],
+  pbBilan: ['Problèmes résolus : {n} · série : {s} jour(s)', 'Puzzles solved: {n} · streak: {s} day(s)', 'தீர்த்த புதிர்கள்: {n} · தொடர்: {s} நாள்', 'हल की गई पहेलियाँ: {n} · लगातार: {s} दिन', 'විසඳූ ප්‍රහේලිකා: {n} · අඛණ්ඩව: දින {s}'],
+  dfProblemes: ['Résous 3 problèmes du jour', 'Solve 3 daily puzzles', '3 இன்றைய புதிர்களைத் தீர்க்கவும்', '3 दैनिक पहेलियाँ हल करें', 'දෛනික ප්‍රහේලිකා 3ක් විසඳන්න'],
+  tProblemes10: ['10 problèmes résolus', '10 puzzles solved', '10 புதிர்கள் தீர்க்கப்பட்டன', '10 पहेलियाँ हल कीं', 'ප්‍රහේලිකා 10ක් විසඳුවා'],
+  tSerieProblemes: ['Problèmes réussis 7 jours de suite', 'Puzzles solved 7 days in a row', 'தொடர்ந்து 7 நாட்கள் புதிர்கள் தீர்த்தது', 'लगातार 7 दिन पहेलियाँ हल कीं', 'අඛණ්ඩව දින 7ක් ප්‍රහේලිකා විසඳුවා'],
+
   // ------------------------------------------------------------- progression (XP, niveaux, cote, trophées, défis)
   progTitre: ['📈 Ma progression', '📈 My progress', '📈 என் முன்னேற்றம்', '📈 मेरी प्रगति', '📈 මගේ ප්‍රගතිය'],
   progVoir: ['Voir ma progression', 'See my progress', 'என் முன்னேற்றத்தைப் பார்', 'मेरी प्रगति देखें', 'මගේ ප්‍රගතිය බලන්න'],

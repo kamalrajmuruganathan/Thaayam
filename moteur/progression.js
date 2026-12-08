@@ -65,6 +65,7 @@ export const DEFIS = [
   { cle: 'dfArriver12', but: 12, mesure: 'arrives' },
   { cle: 'dfParties5', but: 5, mesure: 'parties' },
   { cle: 'dfAnalyse', but: 1, mesure: 'analyses' },
+  { cle: 'dfProblemes', but: 3, mesure: 'problemes' },
 ];
 export const XP_DEFI = 100;
 
@@ -109,6 +110,8 @@ export const TROPHEES = [
   { cle: 'tOr', icone: '🥇', test: (p) => p.cote >= 1250 },
   { cle: 'tAnalyse', icone: '🧠', test: (p) => p.meilleurePrecision >= 90 },
   { cle: 'tDefis', icone: '🎯', test: (p) => p.semaine.faits.length >= 3 },
+  { cle: 'tProblemes10', icone: '🧩', test: (p) => p.problemes.resolus >= 10 },
+  { cle: 'tSerieProblemes', icone: '📅', test: (p) => p.problemes.meilleureSerie >= 7 },
 ];
 
 // ---------------------------------------------------------------- état
@@ -120,6 +123,7 @@ export function progressionVide() {
     trophees: {}, // cle → date d'obtention
     semaine: { id: '', compteurs: {}, faits: [] },
     notees: [], // codes des parties en ligne déjà comptées
+    problemes: { faits: {}, resolus: 0, serie: 0, meilleureSerie: 0, dernierJour: '' }, // problèmes du jour
   };
 }
 
@@ -146,7 +150,48 @@ export function normaliserProgression(brut) {
     p.semaine.faits = Array.isArray(s.faits) ? s.faits.filter((c) => DEFIS.some((d) => d.cle === c)) : [];
   }
   p.notees = Array.isArray(brut.notees) ? brut.notees.filter((c) => typeof c === 'string').slice(-50) : [];
+  const pb = brut.problemes;
+  if (pb && typeof pb === 'object') {
+    ['resolus', 'serie', 'meilleureSerie'].forEach((k) => { p.problemes[k] = Math.max(0, entier(pb[k])); });
+    p.problemes.dernierJour = typeof pb.dernierJour === 'string' ? pb.dernierJour : '';
+    if (pb.faits && typeof pb.faits === 'object') {
+      // On ne garde que les 60 derniers problèmes tentés
+      Object.keys(pb.faits).sort().slice(-60).forEach((id) => { p.problemes.faits[id] = !!pb.faits[id]; });
+    }
+  }
   return p;
+}
+
+export const XP_PROBLEME = 30;
+const veille = (jour) => {
+  const d = new Date(`${jour}T12:00:00`);
+  d.setDate(d.getDate() - 1);
+  const z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
+};
+
+/**
+ * Compte un problème du jour (seul le premier essai compte). id = « 2026-12-08#k », jour = « 2026-12-08 ».
+ * Renvoie { progression, gain } ; gain = null si le problème avait déjà été tenté.
+ */
+export function noterProbleme(progression, id, jour, bon, maintenant = new Date()) {
+  const p = normaliserProgression(progression);
+  if (id in p.problemes.faits) return { progression: p, gain: null };
+  p.problemes.faits[id] = !!bon;
+  let xp = 0;
+  if (bon) {
+    xp = XP_PROBLEME;
+    p.xp += xp;
+    p.problemes.resolus += 1;
+    if (p.problemes.dernierJour !== jour) {
+      p.problemes.serie = p.problemes.dernierJour === veille(jour) ? p.problemes.serie + 1 : 1;
+      p.problemes.dernierJour = jour;
+      p.problemes.meilleureSerie = Math.max(p.problemes.meilleureSerie, p.problemes.serie);
+    }
+  }
+  const defis = avancerSemaine(p, { problemes: bon ? 1 : 0 }, maintenant);
+  const trophees = nouveauxTrophees(p, null, maintenant);
+  return { progression: p, gain: { xp: xp + XP_DEFI * defis.length, defis, trophees } };
 }
 
 /** Ajoute des compteurs de la semaine et note les défis terminés (bonus XP). Renvoie les défis finis. */

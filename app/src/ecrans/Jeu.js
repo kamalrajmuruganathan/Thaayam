@@ -15,7 +15,7 @@ import { traduireJournal, traduireNom, traduireReaction, resumeReglesTraduit } f
  * surAction(nouvelEtat) : applique / envoie le nouvel état.
  */
 export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter, surRejouer, surReglesJeu,
-  bulle, surReaction, surRevanche, revancheExiste, guide = false, desRoulent = null, enMouvement = null, eclat = null, surRevoir = null }) {
+  bulle, surReaction, surRevanche, revancheExiste, guide = false, desRoulent = null, enMouvement = null, eclat = null, surRevoir = null, suggestion = null, enTete = null, bloque = false }) {
   const c = useCouleurs();
   const theme = useTheme();
   const lumineux = themeLumineux(theme);
@@ -30,7 +30,7 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
   const largeur = Math.min(width - 32, 560);
   const g = geometrie(etat.regles, etat.joueurs.length);
   const actif = etat.joueurs[etat.tour];
-  const peut = etat.phase !== 'fini' && !occupe && (moi === null ? !actif.ordi : etat.tour === moi);
+  const peut = etat.phase !== 'fini' && !occupe && !bloque && (moi === null ? !actif.ordi : etat.tour === moi);
   const tousCoups = peut ? coupsPossibles(etat) : [];
   // Lancers cumulés : on joue une valeur à la fois (celle choisie, sinon la première utilisable)
   const reserve = Array.isArray(etat.reserve) && etat.phase !== 'fini' ? etat.reserve : [];
@@ -47,6 +47,7 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
   if (etat.phase === 'fini') consigne = t('gagne', { nom: N(etat.joueurs[etat.gagnant].nom) });
   else if (moi !== null && etat.tour !== moi) consigne = t('tourDe', { nom: N(actif.nom) });
   else if (actif.ordi) consigne = t('reflechit', { nom: N(actif.nom) });
+  else if (bloque) consigne = '';
   else if (occupe) consigne = t('pionAvance');
   else if (etat.phase === 'lancer') consigne = moi === null ? t('aToiLocal', { nom: N(actif.nom) }) : t('aToi');
   else if (new Set(tousCoups.map((x) => x.valeur)).size > 1) consigne = t('choisisValeur');
@@ -80,11 +81,12 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
       </View>
 
       <View style={{ alignItems: 'center' }}>
-        <Plateau etat={etat} coups={coups} largeur={largeur} surPion={jouerPion}
+        <Plateau etat={etat} coups={coups} largeur={largeur} surPion={jouerPion} conseil={suggestion}
           enMouvement={enMouvement} eclat={eclat} vue={moi}
           trajetDe={voirTrajet ? (moi !== null ? moi : actif.ordi ? Math.max(0, etat.joueurs.findIndex((j) => !j.ordi)) : etat.tour) : null} />
       </View>
 
+      {enTete}
       {conseil ? (
         <View style={{ borderWidth: 2, borderColor: c.accent, borderRadius: 14, padding: 12, gap: 4, backgroundColor: c.surface }}>
           <Texte style={{ fontWeight: '800', color: c.accent }}>{t('guideTitre')}</Texte>

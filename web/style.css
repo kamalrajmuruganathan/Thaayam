@@ -578,3 +578,7 @@ button.raccrocher { background: #c62828 !important; color: #fff !important; bord
   border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .gain-partie .gain-xp { font-weight: 800; font-size: 1.1rem; }
 .gain-partie .gain-plus { font-weight: 700; margin-top: 4px; }
+
+/* Problèmes du jour */
+.guide.pb-bon { border-color: #2ecc71; }
+.guide.pb-rate { border-color: #e67e22; }

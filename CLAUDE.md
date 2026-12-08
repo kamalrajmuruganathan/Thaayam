@@ -22,6 +22,10 @@
 - Analyse de partie (site et appli, écran « Revoir ») : `moteur/analyse.js` (`analyserCoup` compare chaque coup humain au meilleur
   coup noté par `noterCoups` de `ia.js`, seuils `SEUILS`, motifs couper / sortir / arriver / danger ; `resumerAnalyse`),
   meilleur coup en vert sur le plateau, voix avec `speechSynthesis` sur le site (bouton 🔊, `thaayam:voix`) et `expo-speech` dans l'appli (`app/src/ecrans/Revoir.js`, prop `conseil` de `Plateau`).
+- Problèmes du jour : `moteur/problemes.js` (`problemesDuJour(jour)` : 3 positions tirées de parties d'ordinateurs rejouées
+  avec `rngGraine(date#k)`, coup nettement meilleur d'au moins `ECART_MIN` ; `verifierProbleme` via `analyserCoup`),
+  `noterProbleme` dans progression.js (1er essai seulement, +30 XP, série de jours). Site : `session.mode === 'probleme'`
+  (écran de jeu réutilisé, encadré `#probleme`) ; appli : `app/src/ecrans/Problemes.js` (Jeu avec `enTete`, `suggestion`, `bloque`).
 - Partie guidée : `moteur/guide.js` (`conseilGuide`, `lancerGuide`). Classement : `moteur/classement.js`
   (tri par cote en ligne si le serveur la donne, puis victoires).
 - Progression (toutes les parties, sur l'appareil) : `moteur/progression.js` (`noterPartie`, `noterAnalyse`, XP et niveaux

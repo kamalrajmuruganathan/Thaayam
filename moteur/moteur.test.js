@@ -754,3 +754,24 @@ test('progression : XP, niveaux, cote, trophées et défis de la semaine', async
   // Relecture d'un état abîmé
   assert.equal(P.normaliserProgression({ cote: 'x', xp: -5, historique: 3 }).cote, 1000);
 });
+
+test('problèmes du jour : 3 positions identiques pour tous, meilleur coup reconnu, série et XP', async () => {
+  const { problemesDuJour, verifierProbleme, solutionProbleme } = await import('./problemes.js');
+  const { noterProbleme } = await import('./progression.js');
+  const a = problemesDuJour('2026-12-08');
+  assert.equal(a.length, 3);
+  assert.equal(JSON.stringify(a), JSON.stringify(problemesDuJour('2026-12-08')));
+  assert.notEqual(JSON.stringify(a), JSON.stringify(problemesDuJour('2026-12-09')));
+  for (const p of a) {
+    assert.ok(verifierProbleme(p, solutionProbleme(p)).bon);
+    const autre = coupsPossibles(p.etat).find((c) => c.pion !== p.meilleur.pion || c.ival !== p.meilleur.ival || !!c.groupe !== !!p.meilleur.groupe);
+    if (autre) assert.equal(verifierProbleme(p, jouer(p.etat, autre.pion, !!autre.groupe, autre.ival)).bon, false);
+  }
+  let r = noterProbleme(null, '2026-12-08#0', '2026-12-08', true);
+  assert.equal(r.gain.xp >= 30, true);
+  assert.equal(noterProbleme(r.progression, '2026-12-08#0', '2026-12-08', true).gain, null); // un seul essai compte
+  r = noterProbleme(r.progression, '2026-12-09#0', '2026-12-09', true);
+  assert.equal(r.progression.problemes.serie, 2);
+  r = noterProbleme(r.progression, '2026-12-11#0', '2026-12-11', true);
+  assert.equal(r.progression.problemes.serie, 1);
+});

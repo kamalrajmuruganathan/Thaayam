@@ -23,6 +23,7 @@ import { choisirCoup } from '../moteur/ia.js';
 import { noterFin, resumeStats, normaliserStats, statsVides } from '../moteur/stats.js';
 import { noterPartie, normaliserProgression } from '../moteur/progression.js';
 import Progression, { ResumeProgression, GainPartie } from './src/ecrans/Progression';
+import Problemes from './src/ecrans/Problemes';
 
 export default function App() {
   return (
@@ -406,7 +407,9 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   }
 
   let contenu;
-  if (ecran === 'progression') {
+  if (ecran === 'problemes') {
+    contenu = <Problemes surRetour={() => setEcran('accueil')} surReglesJeu={voirReglesJeu} />;
+  } else if (ecran === 'progression') {
     contenu = <Progression progression={progression} surRetour={() => setEcran('accueil')} />;
   } else if (ecran === 'revoir' && aRevoir) {
     contenu = <Revoir etatFinal={aRevoir} surRetour={() => setEcran(retourRevoir === 'jeu' && sessionRef.current ? 'jeu' : 'accueil')} />;
@@ -529,6 +532,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
           <Bouton titre={t('partieGuidee')}
             onPress={() => { setMessage(''); setSession({ mode: 'local', guide: true, etat: nouvellePartieGuidee(pseudo.trim()) }); setEcran('jeu'); }} />
           <Texte attenue style={{ fontSize: 13 }}>{t('partieGuideeAide')}</Texte>
+          <Bouton titre={t('pbTitre')} onPress={() => { setMessage(''); setEcran('problemes'); }} />
         </Carte>
         {replays.length ? (
           <Carte titre={t('mesReplays')}>

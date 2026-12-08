@@ -97,6 +97,7 @@
       <div class="carte">
         <h2 data-i18n="jouerIci">Jouer sur ce téléphone</h2>
         <button id="btn-reprendre" class="principal" hidden data-i18n="reprendrePartie">▶ Reprendre ma partie</button>
+        <button id="btn-problemes" data-i18n="pbTitre">🧩 Problèmes du jour</button>
         <button id="btn-ordi" class="principal" data-i18n="contreOrdi">Contre l'ordinateur</button>
         <button id="btn-local" data-i18n="plusieurs">À plusieurs, chacun son tour</button>
         <button id="btn-guide" data-i18n="partieGuidee">🎓 Partie guidée (débutant)</button>
@@ -146,6 +147,14 @@
     <section id="ecran-jeu" class="ecran large" hidden>
       <div id="jeu-joueurs" class="bandeau-joueurs"></div>
       <div class="zone-plateau"><svg id="plateau" role="img" aria-label="Plateau de Thaayam"></svg></div>
+      <div id="probleme" class="guide" hidden>
+        <strong id="probleme-titre"></strong>
+        <p id="probleme-texte"></p>
+        <div class="ligne">
+          <button id="btn-pb-solution" type="button" hidden data-i18n="pbVoirSolution">Voir la solution</button>
+          <button id="btn-pb-suivant" type="button" class="principal" hidden data-i18n="pbSuivant">Problème suivant ▶</button>
+        </div>
+      </div>
       <div id="guide" class="guide" hidden>
         <strong data-i18n="guideTitre">🎓 Le guide</strong>
         <p id="guide-texte"></p>
