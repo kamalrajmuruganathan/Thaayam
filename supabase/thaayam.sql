@@ -239,8 +239,11 @@ begin
    where code = p_code;
   -- Fin de partie : résultat de chaque joueur qui a un profil (classement entre amis)
   if p_etat ->> 'phase' = 'fini' then
+    -- Par équipes (4 joueurs), le partenaire du gagnant (en face) gagne aussi
     insert into thaayam_resultats (code, joueur, gagne)
       select p_code, j.joueur, j.place = (p_etat ->> 'gagnant')::int
+             or (coalesce((p_etat -> 'regles' ->> 'equipes')::boolean, false) and jsonb_array_length(p_etat -> 'joueurs') = 4
+                 and (j.place + 2) % 4 = (p_etat ->> 'gagnant')::int)
         from thaayam_jetons j where j.code = p_code and j.joueur is not null
       on conflict do nothing;
     perform thaayam_coter(p_code, (p_etat ->> 'gagnant')::int);
@@ -264,7 +267,29 @@ declare
   v_gain numeric := 0;
   v_e    numeric;
   r      record;
+  v_eq   boolean;
+  v_cw   numeric;
+  v_cl   numeric;
 begin
+  -- Par équipes : moyenne des cotes de chaque camp, même gain pour les deux gagnants
+  select coalesce((etat -> 'regles' ->> 'equipes')::boolean, false) and jsonb_array_length(etat -> 'joueurs') = 4
+    into v_eq from thaayam_parties where code = p_code;
+  if coalesce(v_eq, false) then
+    select avg(j.cote) into v_cw from thaayam_jetons t join thaayam_joueurs j on j.id = t.joueur
+     where t.code = p_code and t.place in (p_gagnant, (p_gagnant + 2) % 4);
+    select avg(j.cote) into v_cl from thaayam_jetons t join thaayam_joueurs j on j.id = t.joueur
+     where t.code = p_code and t.place not in (p_gagnant, (p_gagnant + 2) % 4);
+    if v_cw is null or v_cl is null then return; end if;
+    v_e := 1 / (1 + power(10, (v_cl - v_cw) / 400.0)); -- chance de victoire attendue des gagnants
+    update thaayam_joueurs j
+       set cote = case when t.place in (p_gagnant, (p_gagnant + 2) % 4)
+                       then j.cote + round((case when j.parties_cote < 10 then 40 else 24 end) * (1 - v_e))::int
+                       else greatest(100, j.cote - round((case when j.parties_cote < 10 then 40 else 24 end) * (1 - v_e))::int) end,
+           parties_cote = j.parties_cote + 1
+      from thaayam_jetons t
+     where t.code = p_code and t.joueur = j.id;
+    return;
+  end if;
   select joueur into v_g from thaayam_jetons where code = p_code and place = p_gagnant;
   select count(distinct joueur) into v_n from thaayam_jetons where code = p_code and joueur is not null;
   if v_g is null or v_n < 2 then return; end if;

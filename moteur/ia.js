@@ -2,7 +2,7 @@
  * Ordinateur : choisit un coup parmi coupsPossibles() avec des règles simples
  * de bon joueur (capturer, se mettre à l'abri, sortir des pions, avancer).
  */
-import { coupsPossibles, destination, geometrie, jouer, lancer } from './partie.js';
+import { coupsPossibles, destination, geometrie, jouer, lancer, allies, partenaire } from './partie.js';
 import { valeursPossibles, valeurDesLongs } from './regles.js';
 import { cle } from './plateau.js';
 
@@ -12,7 +12,7 @@ function casesMenacees(etat, joueur) {
   const valeurs = valeursPossibles(etat.regles);
   const menace = new Set();
   etat.joueurs.forEach((adv, a) => {
-    if (a === joueur) return;
+    if (allies(etat, a, joueur)) return; // le partenaire ne menace pas
     adv.pions.forEach((pos, i) => {
       if (pos < 0 || pos === g.arrivee) return;
       valeurs.forEach((v) => {
@@ -78,16 +78,20 @@ function risques(etat, adv, distribution) {
 function evaluer(etat, moi, distribution) {
   const g = geometrie(etat.regles, etat.joueurs.length);
   const n = etat.joueurs.length;
-  if (etat.phase === 'fini') return etat.gagnant === moi ? 1e6 : -1e6;
+  if (etat.phase === 'fini') return allies(etat, etat.gagnant, moi) ? 1e6 : -1e6;
   const total = (j) => j.pions.reduce((s, pos) => s + valeurPion(g, pos), 0) + (j.captures > 0 ? W.cap : 0);
-  let score = total(etat.joueurs[moi]);
+  // Par équipes : la position du partenaire compte comme la mienne
+  const part = partenaire(etat, moi);
+  let score = total(etat.joueurs[moi]) + (part !== null ? total(etat.joueurs[part]) : 0);
   let adversaires = 0;
-  etat.joueurs.forEach((j, a) => { if (a !== moi) adversaires += total(j); });
-  score -= adversaires / (n - 1);
+  const nAdv = etat.joueurs.filter((_, a) => !allies(etat, a, moi)).length || 1;
+  etat.joueurs.forEach((j, a) => { if (!allies(etat, a, moi)) adversaires += total(j); });
+  score -= (adversaires / nAdv) * (part !== null ? 2 : 1);
   // Danger : mes pions qu'un adversaire peut manger au prochain lancer.
   const rejoue = etat.phase === 'lancer' && etat.tour === moi;
   for (let k = 1; k < n; k++) {
     const adv = (moi + k) % n;
+    if (allies(etat, adv, moi)) continue;
     const poids = rejoue ? 0.5 : k === 1 ? 1 : 0.6;
     const r = risques(etat, adv, distribution);
     etat.joueurs[moi].pions.forEach((pos) => {
@@ -101,7 +105,7 @@ function evaluer(etat, moi, distribution) {
   if (W.attaque) {
     const r = risques(etat, moi, distribution);
     etat.joueurs.forEach((adv, a) => {
-      if (a === moi) return;
+      if (allies(etat, a, moi)) return;
       adv.pions.forEach((pos) => {
         if (pos < g.debutBoucle || pos >= g.longueurExterieur) return;
         const kc = cle(g.chemins[a][pos]);
@@ -128,7 +132,7 @@ function esperance(etat, moi, distribution, prof) {
       return (etat.reserve || []).length > 1 ? evaluer(e, moi, distribution) : esperance(e, moi, distribution, prof);
     });
     if (!suite.length) return evaluer(etat, moi, distribution);
-    return etat.tour === moi ? Math.max(...suite) : Math.min(...suite);
+    return allies(etat, etat.tour, moi) ? Math.max(...suite) : Math.min(...suite);
   }
   const joueur = etat.tour;
   let total = 0;
@@ -138,7 +142,7 @@ function esperance(etat, moi, distribution, prof) {
     if (e.phase !== 'deplacer') v = esperance(e, moi, distribution, prof - 1);
     else {
       const valeurs = coupsPossibles(e).map((c) => evaluer(jouer(e, c.pion, !!c.groupe, c.ival), moi, distribution));
-      v = joueur === moi ? Math.max(...valeurs) : Math.min(...valeurs);
+      v = allies(etat, joueur, moi) ? Math.max(...valeurs) : Math.min(...valeurs);
     }
     total += p * v;
   }

@@ -54,6 +54,8 @@ export default function Reglages({ mode, reglesInitiales, ordiInitial, pseudo, s
       <Carte titre={t('plateau')}>
         <Texte style={{ fontWeight: '600' }}>{t('pionsParJoueur')}</Texte>
         <Choix options={[1, 2, 3, 4, 5, 6, 8, 10, 12].map((v) => [v, String(v)])} valeur={r.nbPions} onChange={(v) => maj((x) => { x.nbPions = v; })} />
+        <Interrupteur libelle={t('equipes')} valeur={!!r.equipes} onChange={(v) => maj((x) => { x.equipes = v; })} />
+        <Texte attenue style={{ fontSize: 12 }}>{t('equipesAide')}</Texte>
       </Carte>
 
       <Carte titre={t('lancerLegende')}>

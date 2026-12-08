@@ -4,7 +4,7 @@
  * Objet simple, enregistré en JSON par le site ou l'appli. Toutes les parties comptent (en ligne et contre
  * l'ordinateur) ; le classement entre amis utilise la cote en ligne calculée par le serveur.
  */
-import { geometrie } from './partie.js';
+import { geometrie, aGagne, allies } from './partie.js';
 
 export const COTE_DEPART = 1000;
 /** Cote fixe de l'ordinateur selon son niveau. */
@@ -237,7 +237,7 @@ export function noterPartie(progression, etat, { mode, place = null, code = null
     moi = place;
     m = 'ligne';
     // La cote des autres joueurs n'est pas connue ici : on prend la cote de départ (le serveur calcule la vraie cote en ligne)
-    adversaires = etat.joueurs.map((_, i) => i).filter((i) => i !== moi).map(() => COTE_DEPART);
+    adversaires = etat.joueurs.map((_, i) => i).filter((i) => !allies(etat, i, moi)).map(() => COTE_DEPART);
   } else {
     const humains = etat.joueurs.map((j, i) => (j.ordi ? -1 : i)).filter((i) => i >= 0);
     const ordi = etat.joueurs.find((j) => j.ordi);
@@ -250,10 +250,10 @@ export function noterPartie(progression, etat, { mode, place = null, code = null
     }
     moi = humains[0];
     m = COTE_ORDI[ordi.ordi] ? ordi.ordi : 'normal';
-    adversaires = etat.joueurs.map((j, i) => (i === moi ? null : COTE_ORDI[j.ordi] || COTE_ORDI.normal)).filter((c) => c !== null);
+    adversaires = etat.joueurs.map((j, i) => (allies(etat, i, moi) ? null : COTE_ORDI[j.ordi] || COTE_ORDI.normal)).filter((c) => c !== null);
   }
   const g = etat.joueurs[moi];
-  const gagne = etat.gagnant === moi;
+  const gagne = aGagne(etat, moi);
   const arrivee = geometrie(etat.regles, etat.joueurs.length).arrivee;
   const arrives = g.pions.filter((x) => x === arrivee).length;
   const captures = g.captures || 0;

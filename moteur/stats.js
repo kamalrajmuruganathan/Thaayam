@@ -3,6 +3,8 @@
  * Objet simple, enregistré en JSON par la page web ou l'appli.
  */
 
+import { aGagne } from './partie.js';
+
 export const NIVEAUX = ['facile', 'normal', 'fort'];
 
 export function statsVides() {
@@ -39,7 +41,7 @@ export function noterFin(stats, etat, { mode, place = null, code = null }) {
   if (mode === 'ligne') {
     if (!code || s.notees.includes(code)) return s;
     s.notees = [...s.notees, code].slice(-50);
-    if (etat.gagnant === place) s.ligne.v += 1;
+    if (aGagne(etat, place)) s.ligne.v += 1;
     else s.ligne.d += 1;
     return s;
   }
@@ -51,7 +53,7 @@ export function noterFin(stats, etat, { mode, place = null, code = null }) {
     return s;
   }
   const niveau = NIVEAUX.includes(ordi.ordi) ? ordi.ordi : 'normal';
-  if (humains.includes(etat.gagnant)) s.ordi[niveau].v += 1;
+  if (humains.some((h) => aGagne(etat, h))) s.ordi[niveau].v += 1;
   else s.ordi[niveau].d += 1;
   return s;
 }

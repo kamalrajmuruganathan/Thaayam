@@ -178,7 +178,7 @@ export function destination(etat, joueur, pion, valeur, tirage = { valeur, detai
 
 /** Un adversaire de `joueur` a-t-il un pion sur la case k (hors centre) ? */
 function adversaireSur(etat, g, joueur, k) {
-  return etat.joueurs.some((adv, a) => a !== joueur && adv.pions.some((q) =>
+  return etat.joueurs.some((adv, a) => !allies(etat, a, joueur) && adv.pions.some((q) =>
     q >= 0 && q < g.arrivee && cle(g.chemins[a][q]) === k));
 }
 
@@ -200,7 +200,7 @@ function victimes(etat, joueur, t) {
   if (g.refuges.has(k)) return [];
   const res = [];
   etat.joueurs.forEach((adv, a) => {
-    if (a === joueur) return;
+    if (allies(etat, a, joueur)) return; // on ne mange ni ses pions ni ceux de son partenaire
     adv.pions.forEach((pos, i) => {
       if (pos >= 0 && pos < g.arrivee && cle(g.chemins[a][pos]) === k) res.push({ joueur: a, pion: i });
     });
@@ -272,8 +272,26 @@ function retirerDesGroupes(groupes = [], pions) {
   return groupes.map((gr) => gr.filter((i) => !pions.includes(i))).filter((gr) => gr.length >= 2);
 }
 
+// ---------------------------------------------------------------- jeu par équipes (2 contre 2)
+/** Partenaire de `joueur` (en face) quand on joue par équipes à 4, sinon null. */
+export function partenaire(etat, joueur) {
+  return etat.regles && etat.regles.equipes && etat.joueurs.length === 4 ? (joueur + 2) % 4 : null;
+}
+/** a et b sont-ils dans le même camp (le même joueur, ou partenaires) ? */
+export const allies = (etat, a, b) => a === b || partenaire(etat, a) === b;
+/** Le joueur a-t-il gagné (seul, ou avec son équipe) ? */
+export const aGagne = (etat, joueur) => !!etat && etat.phase === 'fini' && etat.gagnant != null && allies(etat, etat.gagnant, joueur);
+/** Tous les pions de ce joueur sont-ils arrivés ? */
+function aFini(etat, joueur) {
+  const g = geometrie(etat.regles, etat.joueurs.length);
+  return etat.joueurs[joueur].pions.every((p) => p === g.arrivee);
+}
+
 function joueurSuivant(etat) {
-  etat.tour = (etat.tour + 1) % etat.joueurs.length;
+  // Par équipes, un joueur qui a fini ne joue plus : on passe au suivant
+  let suivant = (etat.tour + 1) % etat.joueurs.length;
+  for (let n = 0; n < etat.joueurs.length && aFini(etat, suivant); n++) suivant = (suivant + 1) % etat.joueurs.length;
+  etat.tour = suivant;
   etat.phase = 'lancer';
   etat.lancer = null;
   if (etat.regles.cumulLancers) etat.reserve = null;
@@ -371,11 +389,21 @@ export function jouer(etat0, pion, groupe = false, ival = null) {
   }
 
   if (j.pions.every((p) => p === g.arrivee)) {
+    const part = partenaire(etat, etat.tour);
+    if (part !== null && !aFini(etat, part)) {
+      // Par équipes : il faut que le partenaire finisse aussi
+      noter(etat, `${j.nom} a fini ! Son équipe continue.`);
+      if (Array.isArray(etat.reserve)) etat.reserve = null;
+      delete etat.rejoueApres;
+      joueurSuivant(etat);
+      return etat;
+    }
     etat.phase = 'fini';
     etat.gagnant = etat.tour;
     etat.lancer = null;
     if (Array.isArray(etat.reserve)) etat.reserve = null;
-    noter(etat, `${j.nom} a gagné la partie !`);
+    if (part !== null) noter(etat, `${j.nom} et ${etat.joueurs[part].nom} ont gagné la partie !`);
+    else noter(etat, `${j.nom} a gagné la partie !`);
     return etat;
   }
   if (Array.isArray(etat.reserve)) {

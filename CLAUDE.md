@@ -32,6 +32,9 @@
 - Styles de pions : `moteur/styles.js` (`STYLES_PIONS` débloqués par niveau ou trophées, `styleValide`, `decorPion` = formes
   dessinées sur les pions de cet appareil) ; site : `stylePion` (`thaayam:stylePion`), grille `#prog-styles` ; appli :
   `StylePionContexte` (`app/src/stylePion.js`) lu par `Plateau`, choix dans `Progression.js`.
+- Équipes 2 contre 2 (`regles.equipes`, seulement à 4 joueurs) : `partenaire`, `allies`, `aGagne` (partie.js) ; pas de capture
+  ni de blocage entre partenaires ; un joueur qui a fini est sauté ; l'équipe gagne quand les deux ont fini (`gagnant` = le
+  dernier) ; IA alliée (ia.js) ; stats/progression via `aGagne` ; SQL : résultat du partenaire et cote d'équipe (`thaayam_coter`).
 - Partie guidée : `moteur/guide.js` (`conseilGuide`, `lancerGuide`). Classement : `moteur/classement.js`
   (tri par cote en ligne si le serveur la donne, puis victoires).
 - Progression (toutes les parties, sur l'appareil) : `moteur/progression.js` (`noterPartie`, `noterAnalyse`, XP et niveaux

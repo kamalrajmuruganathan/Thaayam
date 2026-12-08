@@ -815,3 +815,57 @@ test('styles de pions : débloqués par niveau ou trophées, décor dessinable',
     }
   }
 });
+
+test('équipes 2 contre 2 : pas de capture du partenaire, victoire quand les deux ont fini', async () => {
+  const { aGagne, allies, partenaire } = await import('./partie.js');
+  const { choisirCoup } = await import('./ia.js');
+  const regles = { ...REGLES_PAR_DEFAUT, equipes: true };
+  const joueurs = ['A', 'B', 'C', 'D'].map((nom) => ({ nom }));
+  let e = nouvellePartie(regles, joueurs);
+  const g = geometrie(e.regles, 4);
+  assert.equal(partenaire(e, 0), 2);
+  assert.ok(allies(e, 1, 3) && !allies(e, 0, 1));
+  // Un pion du partenaire sur la case d'arrivée : on peut y aller sans le manger, et il ne bloque pas
+  const k = (j, pos) => cle(g.chemins[j][pos]);
+  const posPart = g.chemins[2].findIndex((c, i) => i < g.arrivee && k(2, i) === k(0, 6));
+  assert.ok(posPart >= 0);
+  e.joueurs.forEach((j) => { j.pions = [-1, -1, -1, -1]; });
+  e.joueurs[0].pions = [3, -1, -1, -1];
+  e.joueurs[2].pions = [posPart, -1, -1, -1];
+  const avec = (v) => ({ ...e, phase: 'deplacer', tour: 0, reserve: null, lancer: { valeur: v, detail: [v, 0] } });
+  const c3 = coupsPossibles(avec(3)).find((c) => c.depuis === 3);
+  assert.ok(c3 && c3.captures.length === 0, 'le partenaire n’est pas mangé');
+  assert.ok(coupsPossibles(avec(4)).some((c) => c.depuis === 3), 'le partenaire ne bloque pas le passage');
+  // Le joueur 0 finit : la partie continue, et il ne joue plus
+  e = nouvellePartie(regles, joueurs);
+  e.joueurs[0].captures = 1;
+  e.joueurs[0].pions = [g.arrivee, g.arrivee, g.arrivee, g.arrivee - 2];
+  let f = jouer({ ...e, phase: 'deplacer', tour: 0, reserve: null, lancer: { valeur: 2, detail: [2, 0] } }, 3);
+  assert.equal(f.phase, 'lancer');
+  assert.equal(f.tour, 1);
+  f = { ...f, tour: 3, phase: 'deplacer', lancer: { valeur: 3, detail: [2, 1] }, reserve: null, joueurs: f.joueurs.map((j) => ({ ...j })) };
+  f.joueurs[3].pions = [0, -1, -1, -1];
+  const apres = jouer(f, 0);
+  assert.equal(apres.tour, 1, 'le joueur 0, qui a fini, est sauté');
+  // Le partenaire finit à son tour : son équipe gagne
+  const h = JSON.parse(JSON.stringify(f));
+  h.joueurs[2].captures = 1;
+  h.joueurs[2].pions = [g.arrivee, g.arrivee, g.arrivee, g.arrivee - 2];
+  const fin = jouer({ ...h, tour: 2, phase: 'deplacer', lancer: { valeur: 2, detail: [2, 0] } }, 3);
+  assert.equal(fin.phase, 'fini');
+  assert.ok(aGagne(fin, 0) && aGagne(fin, 2) && !aGagne(fin, 1));
+  // Parties complètes entre ordinateurs : elles se terminent toujours par la victoire d'une équipe
+  let graine = 7;
+  const rng = () => ((graine = (graine * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let n = 0; n < 3; n++) {
+    let p = nouvellePartie(regles, joueurs);
+    for (let i = 0; i < 20000 && p.phase !== 'fini'; i++) {
+      if (p.phase === 'lancer') p = lancer(p, rng);
+      else { const c = choisirCoup(p, rng, 'normal'); p = jouer(p, c.pion, !!c.groupe, c.ival); }
+    }
+    assert.equal(p.phase, 'fini');
+    const gagnants = [0, 1, 2, 3].filter((j) => aGagne(p, j));
+    assert.equal(gagnants.length, 2);
+    assert.ok(gagnants.every((j) => p.joueurs[j].pions.every((x) => x === g.arrivee)));
+  }
+});

@@ -37,6 +37,7 @@ export const REGLES_PAR_DEFAUT = {
   cumulLancers: true, // on relance tant qu'on fait 1, 5, 6 ou 2 + 2, puis on joue toutes les valeurs, dans l'ordre voulu
   sortieAvecRejoue: true, // dès qu'un pion est sorti, 5, 6 et 2 + 2 font aussi sortir un pion (le premier : seulement 1)
   passageBloque: true, // un pion adverse sur le chemin bloque le passage (on peut s'arrêter dessus pour le couper, pas sauter par-dessus)
+  equipes: false, // à 4 joueurs : 2 contre 2, partenaires face à face (pas de capture ni de blocage entre partenaires)
   bloqueSansCapture: true, // sans capture, le pion s'arrête au bout de son bras après un tour (valeur exacte) au lieu de refaire un tour
   groupeRentreEnsemble: true, // un groupe mangé d'un coup peut rentrer d'un coup avec une valeur qui fait rejouer
   captureAvantInterieur: true, // il faut avoir « coupé » un pion pour entrer à l'intérieur
@@ -181,6 +182,7 @@ export function normaliserRegles(source) {
     cumulLancers: s.cumulLancers !== false,
     sortieAvecRejoue: s.sortieAvecRejoue !== false,
     passageBloque: s.passageBloque !== false,
+    equipes: s.equipes === true,
     bloqueSansCapture: s.bloqueSansCapture !== false,
     groupeRentreEnsemble: s.groupeRentreEnsemble !== false,
     captureAvantInterieur: s.captureAvantInterieur !== false,
@@ -250,6 +252,7 @@ export function resumeRegles(r) {
   if (r.cumulLancers) lignes.push('On relance avec 1, 5, 6 et 2 + 2, puis on joue toutes les valeurs, dans l’ordre voulu ; Kaapal fait tout perdre');
   if (r.sortieAvecRejoue) lignes.push('Le premier pion sort avec 1 ; ensuite 1, 5, 6 et 2 + 2 font sortir un pion (obligatoire tant qu’il en reste au centre)');
   if (r.captureAvantInterieur && r.bloqueSansCapture) lignes.push('Sans avoir coupé, le pion attend au bout de son bras (valeur exacte) ; il ne refait un tour que si aucun autre coup n’est possible');
+  if (r.equipes) lignes.push('À 4 joueurs : 2 équipes, partenaires face à face ; on ne mange pas son partenaire et l’équipe gagne quand ses deux joueurs ont fini');
   if (r.passageBloque) lignes.push('On ne saute pas par-dessus un pion adverse : il bloque le passage (on peut s’arrêter dessus pour le couper)');
   lignes.push(r.unPionParCase
     ? 'Un seul pion par case, sauf sur les refuges'

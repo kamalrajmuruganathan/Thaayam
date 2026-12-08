@@ -32,6 +32,22 @@ export const PLUS = {
     '1, 5, 6 और 2 + 2 पर फिर फेंकें, फिर सारे अंक मनचाहे क्रम में चलें; Kaapal आने पर सारे रखे गए अंक चले जाते हैं',
     '1, 5, 6 සහ 2 + 2 වැටුණු විට නැවත දමා, පසුව සියලු අගයන් කැමති පිළිවෙළට ක්‍රීඩා කරන්න; Kaapal වැටුණොත් සියල්ල නැති වේ',
   ],
+  // ------------------------------------------------------------- jeu par équipes (2 contre 2)
+  equipes: ['🤝 Jouer en équipes (2 contre 2, partenaires face à face)', '🤝 Play in teams (2 against 2, partners facing each other)',
+    '🤝 அணிகளாக ஆடு (2 எதிர் 2, கூட்டாளிகள் எதிரெதிரே)', '🤝 टीम में खेलें (2 बनाम 2, साथी आमने-सामने)', '🤝 කණ්ඩායම් ලෙස ක්‍රීඩා කරන්න (2 එදිරිව 2, සහකරුවන් මුහුණට මුහුණ)'],
+  equipesAide: ['Seulement à 4 joueurs.', 'Only with 4 players.', '4 வீரர்களுடன் மட்டும்.', 'सिर्फ़ 4 खिलाड़ियों के साथ।', 'ක්‍රීඩකයන් 4 දෙනෙකු සමඟ පමණි.'],
+  rEquipes: [
+    'À 4 joueurs : 2 équipes, partenaires face à face ; on ne mange pas son partenaire et l’équipe gagne quand ses deux joueurs ont fini',
+    'With 4 players: 2 teams, partners facing each other; you never capture your partner and a team wins when both its players have finished',
+    '4 வீரர்கள்: 2 அணிகள், கூட்டாளிகள் எதிரெதிரே; கூட்டாளியின் காயை வெட்டக்கூடாது; இருவரும் முடித்ததும் அணி வெல்லும்',
+    '4 खिलाड़ी: 2 टीमें, साथी आमने-सामने; साथी की गोटी नहीं काटते और दोनों खिलाड़ी ख़त्म करें तो टीम जीतती है',
+    'ක්‍රීඩකයන් 4: කණ්ඩායම් 2ක්, සහකරුවන් මුහුණට මුහුණ; සහකරුගේ ඉත්තා කපන්නේ නැත; දෙදෙනාම අවසන් කළ විට කණ්ඩායම ජය ගනී',
+  ],
+  jGagneEquipe: ['{a} et {b} ont gagné la partie !', '{a} and {b} won the game!', '{a}, {b} ஆட்டத்தை வென்றனர்!', '{a} और {b} ने खेल जीत लिया!', '{a} සහ {b} ක්‍රීඩාව ජය ගත්තා!'],
+  jFiniEquipe: ['{nom} a fini ! Son équipe continue.', '{nom} has finished! The team plays on.', '{nom} முடித்தார்! அணி தொடர்கிறது.', '{nom} ने ख़त्म कर लिया! टीम खेलती रहेगी।', '{nom} අවසන් කළා! කණ්ඩායම දිගටම ක්‍රීඩා කරයි.'],
+  gagneEquipe: ['{a} et {b} ont gagné ! 🏆', '{a} and {b} won! 🏆', '{a}, {b} வென்றனர்! 🏆', '{a} और {b} जीत गए! 🏆', '{a} සහ {b} ජය ගත්තා! 🏆'],
+  partenaireDe: ['🤝 avec {nom}', '🤝 with {nom}', '🤝 {nom} உடன்', '🤝 {nom} के साथ', '🤝 {nom} සමඟ'],
+
   // ------------------------------------------------------------- styles de pions à débloquer
   spTitre: ['🎨 Style de mes pions', '🎨 My piece style', '🎨 என் காய்களின் பாணி', '🎨 मेरी गोटियों की शैली', '🎨 මගේ ඉත්තන්ගේ විලාසය'],
   spClassique: ['Classique', 'Classic', 'வழக்கமான', 'क्लासिक', 'සම්ප්‍රදායික'],

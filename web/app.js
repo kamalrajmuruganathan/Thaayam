@@ -2,7 +2,7 @@ import {
   REGLES_PAR_DEFAUT, PRESETS_DES, TAILLES, COULEURS,
   copieRegles, normaliserRegles, valeursPossibles, lireListe, resumeRegles, nomLancer, avecReglesFixes,
 } from './moteur/regles.js';
-import { nouvellePartie, lancer, jouer, coupsPossibles, geometrie, pionsParCase, pionsAuCentre, zoneCase, etapesCoup, arcsCroix, revoirPartie, angleVue } from './moteur/partie.js';
+import { nouvellePartie, lancer, jouer, coupsPossibles, geometrie, partenaire, pionsParCase, pionsAuCentre, zoneCase, etapesCoup, arcsCroix, revoirPartie, angleVue } from './moteur/partie.js';
 import { cle } from './moteur/plateau.js';
 import { choisirCoup } from './moteur/ia.js';
 import { analyserCoup, resumerAnalyse } from './moteur/analyse.js';
@@ -764,7 +764,12 @@ function construireFormulaire() {
         const s = el('select', { onchange: (e) => { r.nbPions = Number(e.target.value); verifierReglages(); } });
         for (let i = 1; i <= 12; i++) s.append(el('option', { value: i, selected: i === r.nbPions }, String(i)));
         return s;
-      })())));
+      })()),
+    // Jeu par équipes : seulement à 4 joueurs (ignoré sinon)
+    el('label', { class: 'case' },
+      el('input', { type: 'checkbox', id: 'case-equipes', checked: !!r.equipes, onchange: (e) => { r.equipes = e.target.checked; } }),
+      el('span', {}, t('equipes'))),
+    el('span', { class: 'aide' }, t('equipesAide'))));
 
   const blocCauris = el('div', { class: 'formulaire' },
     el('label', {}, t('nbCauris'),
@@ -1618,7 +1623,7 @@ function cauri(ouvert) {
 
 /** Bandeau des joueurs : pions à la maison, arrivés, captures. */
 function dessinerBandeau(etat, g, moi, bandeau) {
-  const cleBandeau = `${t.langue}|${moi}|${etat.tour}|${etat.phase}|${JSON.stringify(etat.joueurs.map((j) => [j.nom, j.pions, j.captures]))}`;
+  const cleBandeau = `${t.langue}|${moi}|${etat.tour}|${etat.phase}|${!!etat.regles.equipes}|${JSON.stringify(etat.joueurs.map((j) => [j.nom, j.pions, j.captures]))}`;
   if (bandeau.dataset.cle === cleBandeau) return; // rien n'a changé
   bandeau.dataset.cle = cleBandeau;
   bandeau.innerHTML = '';
@@ -1629,7 +1634,8 @@ function dessinerBandeau(etat, g, moi, bandeau) {
       el('span', { class: 'pastille', style: `background:${j.couleur}` }),
       el('div', { style: 'min-width:0' },
         el('div', { class: 'nom' }, nomAffiche(j.nom) + (i === moi ? t('toi') : '')),
-        el('div', { class: 'stats' }, `🏠 ${maison} · 🎯 ${arrives}/${j.pions.length} · ⚔️ ${j.captures}`))));
+        el('div', { class: 'stats' }, `🏠 ${maison} · 🎯 ${arrives}/${j.pions.length} · ⚔️ ${j.captures}`),
+        partenaire(etat, i) !== null ? el('div', { class: 'stats' }, t('partenaireDe', { nom: nomAffiche(etat.joueurs[partenaire(etat, i)].nom) })) : '')));
   });
 }
 
@@ -1666,7 +1672,11 @@ function dessinerJeu() {
   // Consigne
   let consigne;
   const nomActif = nomAffiche(actif.nom);
-  if (etat.phase === 'fini') consigne = t('gagne', { nom: nomAffiche(etat.joueurs[etat.gagnant].nom) });
+  if (etat.phase === 'fini') {
+    const part = partenaire(etat, etat.gagnant);
+    consigne = part !== null ? t('gagneEquipe', { a: nomAffiche(etat.joueurs[etat.gagnant].nom), b: nomAffiche(etat.joueurs[part].nom) })
+      : t('gagne', { nom: nomAffiche(etat.joueurs[etat.gagnant].nom) });
+  }
   else if (session.mode === 'ligne' && etat.tour !== moi) consigne = t('tourDe', { nom: nomActif });
   else if (animation) consigne = t('pionAvance');
   else if (actif.ordi) consigne = t('reflechit', { nom: nomActif });

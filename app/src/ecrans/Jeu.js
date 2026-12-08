@@ -4,7 +4,7 @@ import { Bouton, Carte, Texte, useCouleurs, useTheme, useT, couleursDes, themeLu
 import { lancerGuide, conseilGuide } from '../../../moteur/guide.js';
 import { sonActif, vibrationsActives, basculerSon, basculerVibrations } from '../sons';
 import { Plateau, Cauri } from '../Plateau';
-import { lancer, jouer, coupsPossibles, geometrie } from '../../../moteur/partie.js';
+import { lancer, jouer, coupsPossibles, geometrie, partenaire } from '../../../moteur/partie.js';
 import { lancerDuJour } from '../../../moteur/jour.js';
 import { nomLancer } from '../../../moteur/regles.js';
 import { REACTIONS } from '../../../moteur/en-ligne.js';
@@ -45,7 +45,11 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
   const groupe = coups.find((x) => x.groupe);
 
   let consigne;
-  if (etat.phase === 'fini') consigne = t('gagne', { nom: N(etat.joueurs[etat.gagnant].nom) });
+  if (etat.phase === 'fini') {
+    const part = partenaire(etat, etat.gagnant);
+    consigne = part !== null ? t('gagneEquipe', { a: N(etat.joueurs[etat.gagnant].nom), b: N(etat.joueurs[part].nom) })
+      : t('gagne', { nom: N(etat.joueurs[etat.gagnant].nom) });
+  }
   else if (moi !== null && etat.tour !== moi) consigne = t('tourDe', { nom: N(actif.nom) });
   else if (actif.ordi) consigne = t('reflechit', { nom: N(actif.nom) });
   else if (bloque) consigne = '';
@@ -75,6 +79,7 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
               <View style={{ flex: 1 }}>
                 <Texte numberOfLines={1} style={{ fontWeight: '700' }}>{N(j.nom)}{i === moi ? t('toi') : ''}</Texte>
                 <Texte attenue style={{ fontSize: 12 }}>🏠 {maison} · 🎯 {arrives}/{j.pions.length} · ⚔️ {j.captures}</Texte>
+                {partenaire(etat, i) !== null ? <Texte attenue style={{ fontSize: 12 }}>{t('partenaireDe', { nom: N(etat.joueurs[partenaire(etat, i)].nom) })}</Texte> : null}
               </View>
             </View>
           );

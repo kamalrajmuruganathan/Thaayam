@@ -1049,6 +1049,8 @@ export function traduireJournal(ligne, t) {
     [/^(.+) amène un pion au centre !$/, (m) => t('jCentre', { nom: N(m[1]) })],
     [/^(.+) capture (\d+) pions? de (.+) !$/, (m) => t('jCapture', { nom: N(m[1]), n: Number(m[2]), qui: m[3].split(' et ').map(N).join(t('et')) })],
     [/^(.+) a gagné la partie !$/, (m) => t('jGagnePartie', { nom: N(m[1]) })],
+    [/^(.+) et (.+) ont gagné la partie !$/, (m) => t('jGagneEquipe', { a: N(m[1]), b: N(m[2]) })],
+    [/^(.+) a fini ! Son équipe continue\.$/, (m) => t('jFiniEquipe', { nom: N(m[1]) })],
     [/^(.+) rejoue\.$/, (m) => t('jRejoue', { nom: N(m[1]) })],
     [/^(.+) ne peut pas utiliser ses lancers\.$/, (m) => t('jLancersPerdus', { nom: N(m[1]) })],
     [/^(.+) ne peut pas utiliser ses autres lancers\.$/, (m) => t('jAutresPerdus', { nom: N(m[1]) })],
@@ -1131,6 +1133,7 @@ export function resumeReglesTraduit(r, t) {
   if (r.cumulLancers) lignes.push(t('rCumul'));
   if (r.sortieAvecRejoue) lignes.push(t('rSortieRejoue'));
   if (r.captureAvantInterieur && r.bloqueSansCapture) lignes.push(t('rBloqueSansCapture'));
+  if (r.equipes) lignes.push(t('rEquipes'));
   if (r.passageBloque) lignes.push(t('rPassageBloque'));
   lignes.push(r.unPionParCase ? t('rUnPion') : t('rEmpiler'));
   if (!r.unPionParCase && r.groupeRentreEnsemble) lignes.push(t('rGroupe'));
