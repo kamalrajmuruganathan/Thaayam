@@ -44,7 +44,12 @@
   puis secours public freestun.net (`RELAIS_PUBLICS` dans `web/appel.js`) ; diagnostic : { …, diagnostic: true } ;
   reconnexion automatique 3 fois), signalisation par diffusion Supabase (`canalAppel`).
   Test du relais en local : coturn + `politique: 'relay'`. Confirmation du joueur (window.confirm) avant
-  d'allumer le micro / la caméra. Appli : il faudrait `react-native-webrtc` (module natif, build EAS).
+  d'allumer le micro / la caméra. Appli : `app/src/appel.js` (copie adaptée de web/appel.js), `app/src/rtc{,.native}.js`
+  (react-native-webrtc + plugin `@config-plugins/react-native-webrtc`), écran `app/src/ecrans/Appel.js` dans Discussion.
+- Notifications Android sans Expo : jeton Firebase (`getDevicePushTokenAsync`, type `fcm`, `app/src/notifs.js`) ;
+  `app/app.config.js` ajoute `google-services.json` s'il existe ; la fonction thaayam-notifier envoie par FCM v1 avec le
+  compte de service du secret `FCM_COMPTE_SERVICE` (ou `fcm_compte_service` dans thaayam_config). En attente de Kamal :
+  projet Firebase + google-services.json + clé de compte de service.
 - Hors ligne et notifications web : `web/sw.js` (liste `FICHIERS` vérifiée par un test : tout nouveau fichier de
   `web/` ou `moteur/` doit y être ajouté). Sons de l'appli : `app/assets/sons/*.wav` + `app/src/sons.js`.
 - Ordinateur : `moteur/ia.js` (`choisirCoup`), niveaux `facile`, `normal`, `fort` (évaluation + un lancer d'avance).
