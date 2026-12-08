@@ -8,7 +8,7 @@ import { geometrie, aGagne, allies } from './partie.js';
 
 export const COTE_DEPART = 1000;
 /** Cote fixe de l'ordinateur selon son niveau. */
-export const COTE_ORDI = { facile: 850, normal: 1050, fort: 1250 };
+export const COTE_ORDI = { facile: 850, normal: 1050, fort: 1250, expert: 1400 };
 
 /** Rangs selon la cote. */
 export const RANGS = [
@@ -101,7 +101,8 @@ export const TROPHEES = [
   { cle: 'tCapture1', icone: '⚔️', test: (p) => p.captures >= 1 },
   { cle: 'tCapture100', icone: '🗡️', test: (p) => p.captures >= 100 },
   { cle: 'tCapture3', icone: '💥', test: (p, x) => !!x && x.captures >= 3 },
-  { cle: 'tFort', icone: '🤖', test: (p, x) => !!x && x.gagne && x.mode === 'fort' },
+  { cle: 'tFort', icone: '🤖', test: (p, x) => !!x && x.gagne && (x.mode === 'fort' || x.mode === 'expert') },
+  { cle: 'tExpert', icone: '🧠', test: (p, x) => !!x && x.gagne && x.mode === 'expert' },
   { cle: 'tLigne', icone: '🌍', test: (p, x) => !!x && x.gagne && x.mode === 'ligne' },
   { cle: 'tSerie3', icone: '🔥', test: (p) => p.meilleureSerie >= 3 },
   { cle: 'tSerie5', icone: '☄️', test: (p) => p.meilleureSerie >= 5 },
@@ -279,7 +280,7 @@ export function noterPartie(progression, etat, { mode, place = null, code = null
   const partie = { mode: m, gagne, captures, arrives };
   const defis = avancerSemaine(p, {
     parties: 1, victoires: gagne ? 1 : 0, captures, arrives,
-    victoiresFort: gagne && m === 'fort' ? 1 : 0, partiesLigne: m === 'ligne' ? 1 : 0,
+    victoiresFort: gagne && (m === 'fort' || m === 'expert') ? 1 : 0, partiesLigne: m === 'ligne' ? 1 : 0,
   }, maintenant);
   const trophees = nouveauxTrophees(p, partie, maintenant);
   return {

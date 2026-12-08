@@ -14,6 +14,7 @@ export default function Reglages({ mode, reglesInitiales, ordiInitial, pseudo, s
   const [nb, setNb] = useState(2);
   const [ordi, setOrdi] = useState(ordiInitial || [false, false, false, false]);
   const [niveau, setNiveau] = useState('normal');
+  const [style, setStyle] = useState('equilibre');
   const [noms, setNoms] = useState(COULEURS.map((c, i) =>
     N(ordi[i] ? `Ordi ${c.nom.toLowerCase()}` : i === 0 && pseudo ? pseudo : c.nom)));
   // Les noms par défaut sont gardés en français (« Rouge », « Ordi vert ») pour être traduits à l'affichage
@@ -47,7 +48,10 @@ export default function Reglages({ mode, reglesInitiales, ordiInitial, pseudo, s
             </View>
           ))}
           <Texte style={{ fontWeight: '600' }}>{t('niveauOrdi')}</Texte>
-          <Choix options={['facile', 'normal', 'fort'].map((n) => [n, t(n)])} valeur={niveau} onChange={setNiveau} />
+          <Choix options={['facile', 'normal', 'fort', 'expert'].map((n) => [n, t(n)])} valeur={niveau} onChange={setNiveau} />
+          <Texte style={{ fontWeight: '600' }}>{t('styleOrdi')}</Texte>
+          <Choix options={['equilibre', 'prudent', 'agressif'].map((n) => [n, t(n)])} valeur={style} onChange={setStyle} />
+          <Texte attenue style={{ fontSize: 13 }}>{t('styleOrdiAide')}</Texte>
         </Carte>
       ) : null}
 
@@ -118,7 +122,7 @@ export default function Reglages({ mode, reglesInitiales, ordiInitial, pseudo, s
         onPress={() =>
           surValider(
             avecReglesFixes(normaliserRegles(r).regles),
-            noms.slice(0, nb).map((x, i) => ({ nom: nomCanonique(x, i), ordi: ordi[i] ? niveau : false }))
+            noms.slice(0, nb).map((x, i) => ({ nom: nomCanonique(x, i), ordi: ordi[i] ? niveau : false, style }))
           )
         }
       />

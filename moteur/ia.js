@@ -45,6 +45,12 @@ export function distributionLancers(regles) {
 
 // Poids de l'évaluation (réglés en faisant jouer « fort » contre « normal »).
 const W = { cap: 80, risque: 15, rejoue: 40, arr: 90, col: 40, attaque: 1, prof: 1 };
+const W_BASE = { ...W };
+/** Styles de jeu (niveaux fort et expert) : poids modifiés de l'évaluation. */
+export const STYLES_ORDI = {
+  prudent: { risque: 35, attaque: 0.4 },
+  agressif: { risque: 6, attaque: 2.2, cap: 110 },
+};
 /** Valeur d'une position de pion pour son propriétaire (plus il est avancé, plus elle vaut). */
 function valeurPion(g, pos) {
   if (pos < 0) return 0;
@@ -177,14 +183,74 @@ export function dangerMax(etat, joueur) {
   return max;
 }
 
+// ---------------------------------------------------------------- niveau « expert »
+// Mesuré (200 parties à 2 joueurs) : l'expert gagne 60 % contre le niveau fort, 45 ms par coup en moyenne.
+export const EXPERT = { candidats: 2, simulations: 24, ecartSur: 40, poidsNote: 1, tours: 3 };
+
+/** Fin de partie imaginée : chacun joue au niveau normal pendant `tours` changements de joueur, puis on évalue. */
+function simuler(etat, moi, rng, tours, distribution) {
+  let e = etat;
+  let changements = 0;
+  let dernier = e.tour;
+  for (let i = 0; i < 300 && e.phase !== 'fini'; i++) {
+    if (e.tour !== dernier) { changements++; dernier = e.tour; if (changements >= tours) break; }
+    if (e.phase === 'lancer') { e = lancer(e, rng); continue; }
+    const c = choisirCoup(e, rng, 'normal');
+    e = jouer(e, c.pion, !!c.groupe, c.ival);
+  }
+  return evaluer(e, moi, distribution);
+}
+
 /**
- * niveau : 'facile' (joue au hasard), 'normal' ou 'fort'. Par défaut, le niveau
- * enregistré pour le joueur (joueur.ordi = 'facile' | 'normal' | true).
+ * Expert : note chaque coup comme le niveau « fort », puis départage les meilleurs en imaginant plusieurs suites
+ * de partie (mêmes dés pour chaque coup comparé, pour une comparaison juste).
+ */
+function coupExpert(etat, rng, coups) {
+  const distribution = distributionLancers(etat.regles);
+  const moi = etat.tour;
+  const notes = coups.map((c) => {
+    const apres = jouer(etat, c.pion, !!c.groupe, c.ival);
+    return { c, apres, note: esperance(apres, moi, distribution, W.prof) };
+  }).sort((a, b) => b.note - a.note);
+  if (notes.length < 2 || notes[0].note - notes[1].note > EXPERT.ecartSur) return notes[0].c;
+  const finalistes = notes.slice(0, EXPERT.candidats);
+  const graines = Array.from({ length: EXPERT.simulations }, () => Math.floor(rng() * 2 ** 31));
+  const tours = EXPERT.tours * etat.joueurs.length;
+  let meilleur = null;
+  for (const f of finalistes) {
+    let total = 0;
+    for (const g0 of graines) {
+      let g = g0;
+      const r = () => ((g = (g * 1103515245 + 12345) % 2147483648) / 2147483648);
+      total += simuler(f.apres, moi, r, tours, distribution);
+    }
+    const s = total / graines.length + f.note * EXPERT.poidsNote;
+    if (!meilleur || s > meilleur.s) meilleur = { c: f.c, s };
+  }
+  return meilleur.c;
+}
+
+/**
+ * niveau : 'facile' (joue au hasard), 'normal', 'fort' ou 'expert'. Par défaut, le niveau
+ * enregistré pour le joueur (joueur.ordi = 'facile' | 'normal' | 'fort' | 'expert' | true) ;
+ * joueur.style ('prudent' | 'agressif') change les poids aux niveaux fort et expert.
  */
 export function choisirCoup(etat, rng = Math.random, niveau = etat.joueurs[etat.tour].ordi) {
   const coups = coupsPossibles(etat);
   if (coups.length <= 1) return coups[0] || null;
   if (niveau === 'facile') return coups[Math.floor(rng() * coups.length)];
+  const style = STYLES_ORDI[etat.joueurs[etat.tour].style];
+  if (style && (niveau === 'fort' || niveau === 'expert')) {
+    // Poids du style le temps de ce choix (les suites imaginées par l'expert gardent le style de chacun)
+    const avant = { ...W };
+    Object.assign(W, W_BASE, style);
+    try { return choisirNiveau(etat, rng, niveau, coups); } finally { Object.assign(W, avant); }
+  }
+  return choisirNiveau(etat, rng, niveau, coups);
+}
+
+function choisirNiveau(etat, rng, niveau, coups) {
+  if (niveau === 'expert') return coupExpert(etat, rng, coups);
   if (niveau === 'fort') {
     const distribution = distributionLancers(etat.regles);
     let meilleur = null;

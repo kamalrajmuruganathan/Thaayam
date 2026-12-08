@@ -622,6 +622,13 @@ export const PLUS = {
   trEtatEnCours: ['en cours', 'in progress', 'நடக்கிறது', 'जारी', 'පවතී'],
   trEtatFini: ['terminé', 'finished', 'முடிந்தது', 'ख़त्म', 'අවසන්'],
   trProfil: ['Pour un tournoi, il faut un pseudo (en haut de l’accueil).', 'A tournament needs a nickname (top of the home screen).', 'போட்டிக்குப் புனைப்பெயர் தேவை (முகப்பின் மேலே).', 'टूर्नामेंट के लिए उपनाम चाहिए (होम के ऊपर)।', 'තරඟාවලියට අන්වර්ථ නාමයක් අවශ්‍යයි (මුල් පිටුවේ ඉහළ).'],
+  expert: ['Expert', 'Expert', 'நிபுணர்', 'विशेषज्ञ', 'විශේෂඥ'],
+  styleOrdi: ['Style de l’ordinateur', 'Computer style', 'கணினியின் பாணி', 'कंप्यूटर की शैली', 'පරිගණකයේ විලාසය'],
+  equilibre: ['Équilibré', 'Balanced', 'சமநிலை', 'संतुलित', 'සමබර'],
+  prudent: ['Prudent', 'Cautious', 'கவனமான', 'सावधान', 'ප්‍රවේශම්'],
+  agressif: ['Agressif', 'Aggressive', 'தாக்குதல்', 'आक्रामक', 'ආක්‍රමණශීලී'],
+  styleOrdiAide: ['Prudent : protège ses pions. Agressif : cherche à couper. (Niveaux Fort et Expert.)', 'Cautious: protects its pieces. Aggressive: goes for captures. (Strong and Expert levels.)', 'கவனமான: தன் காய்களைக் காக்கும். தாக்குதல்: வெட்ட முயலும். (வலுவான, நிபுணர் நிலைகள்.)', 'सावधान: अपनी गोटियाँ बचाता है। आक्रामक: काटने की कोशिश करता है। (मज़बूत और विशेषज्ञ स्तर।)', 'ප්‍රවේශම්: තම ඉත්තන් රකියි. ආක්‍රමණශීලී: කපන්නට උත්සාහ කරයි. (ශක්තිමත් හා විශේෂඥ මට්ටම්.)'],
+  tExpert: ['Victoire contre l’ordinateur expert', 'Win against the expert computer', 'நிபுணர் கணினிக்கு எதிராக வெற்றி', 'विशेषज्ञ कंप्यूटर के ख़िलाफ़ जीत', 'විශේෂඥ පරිගණකයට එරෙහිව ජයග්‍රහණය'],
 
   srvMessageVide: ['Le message est vide.', 'The message is empty.', 'செய்தி காலியாக உள்ளது.', 'संदेश खाली है।', 'පණිවිඩය හිස්ය.'],
   srvAbonnement: ['Impossible d’activer les notifications.', 'Could not turn on notifications.', 'அறிவிப்புகளை இயக்க முடியவில்லை.',

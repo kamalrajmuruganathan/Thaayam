@@ -767,6 +767,7 @@ let edition = null;
 let nbLocal = 2;
 let ordiLocal = [false, true, true, true]; // joueurs joués par l'ordinateur
 let niveauOrdi = (() => { try { return localStorage.getItem('thaayam:niveau') || 'normal'; } catch { return 'normal'; } })();
+let styleOrdi = (() => { try { return localStorage.getItem('thaayam:styleOrdi') || 'equilibre'; } catch { return 'equilibre'; } })();
 
 function ouvrirReglages(mode) {
   modeReglages = mode;
@@ -839,10 +840,16 @@ function construireFormulaire() {
       choix([2, 3, 4].map((n) => [n, t('nJoueurs', { n })]), nbLocal, (v) => { nbLocal = v; dessinerNoms(); }),
       noms,
       el('label', {}, t('niveauOrdi'),
-        choix(['facile', 'normal', 'fort'].map((n) => [n, t(n)]), niveauOrdi, (v) => {
+        choix(['facile', 'normal', 'fort', 'expert'].map((n) => [n, t(n)]), niveauOrdi, (v) => {
           niveauOrdi = v;
           try { localStorage.setItem('thaayam:niveau', v); } catch { /* ignoré */ }
-        }))));
+        })),
+      el('label', {}, t('styleOrdi'),
+        choix(['equilibre', 'prudent', 'agressif'].map((n) => [n, t(n)]), styleOrdi, (v) => {
+          styleOrdi = v;
+          try { localStorage.setItem('thaayam:styleOrdi', v); } catch { /* ignoré */ }
+        })),
+      el('span', { class: 'aide' }, t('styleOrdiAide'))));
   }
 
   // Plateau toujours en croix (REGLES_FIXES) : seul le nombre de pions se choisit
@@ -945,7 +952,7 @@ $('btn-valider-regles').addEventListener('click', async () => {
       const defauts = [COULEURS[i].nom, `Ordi ${COULEURS[i].nom.toLowerCase()}`];
       return defauts.find((d) => nomAffiche(d) === brut) || brut || COULEURS[i].nom;
     };
-    const joueurs = Array.from({ length: nbLocal }, (_, i) => ({ nom: nomCanonique(i), ordi: ordiLocal[i] ? niveauOrdi : false }));
+    const joueurs = Array.from({ length: nbLocal }, (_, i) => ({ nom: nomCanonique(i), ordi: ordiLocal[i] ? niveauOrdi : false, style: styleOrdi }));
     session = { mode: 'local', etat: nouvellePartie(regles, joueurs) };
     aller('jeu');
     dessinerJeu();

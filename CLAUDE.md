@@ -70,7 +70,10 @@
   projet Firebase + google-services.json + clé de compte de service.
 - Hors ligne et notifications web : `web/sw.js` (liste `FICHIERS` vérifiée par un test : tout nouveau fichier de
   `web/` ou `moteur/` doit y être ajouté). Sons de l'appli : `app/assets/sons/*.wav` + `app/src/sons.js`.
-- Ordinateur : `moteur/ia.js` (`choisirCoup`), niveaux `facile`, `normal`, `fort` (évaluation + un lancer d'avance).
+- Ordinateur : `moteur/ia.js` (`choisirCoup`), niveaux `facile`, `normal`, `fort` (évaluation + un lancer d'avance),
+  `expert` (`coupExpert` : notes du fort, puis les meilleurs coups départagés par des suites de partie imaginées, réglages
+  `EXPERT`) ; styles `prudent` / `agressif` (`joueur.style`, poids `STYLES_ORDI`, niveaux fort et expert) ; réglage
+  site `thaayam:styleOrdi`. Mesure : script de simulation expert contre fort (voir historique des commits).
 - Règles validées par Kamal (par défaut) : croix 3 × 4, pions au départ dans le centre, sortie sur la case de sa
   colonne collée au centre → descente → tour anti-horaire → retour au bout du bras → remontée sur les 3 arcs du coin
   à gauche de son bras (positions non entières, `ARCS_RAYONS`) → centre (`cheminCroix`), 4 pions, dés longs 0-3, 0 + 0 = Kaapal (on passe les dés),

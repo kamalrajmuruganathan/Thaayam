@@ -65,7 +65,8 @@ export function nouvellePartie(reglesSource, joueurs) {
       pions: Array(regles.nbPions).fill(-1),
       captures: 0,
       groupes: [], // pions mangés ensemble, qui peuvent rentrer ensemble
-      ...(j.ordi ? { ordi: ['facile', 'fort'].includes(j.ordi) ? j.ordi : 'normal' } : {}),
+      ...(j.ordi ? { ordi: ['facile', 'fort', 'expert'].includes(j.ordi) ? j.ordi : 'normal' } : {}),
+      ...(j.ordi && ['prudent', 'agressif'].includes(j.style) ? { style: j.style } : {}),
     })),
     tour: 0,
     phase: 'lancer', // 'lancer' | 'deplacer' | 'fini'

@@ -5,7 +5,7 @@
 
 import { aGagne } from './partie.js';
 
-export const NIVEAUX = ['facile', 'normal', 'fort'];
+export const NIVEAUX = ['facile', 'normal', 'fort', 'expert'];
 
 export function statsVides() {
   return {
