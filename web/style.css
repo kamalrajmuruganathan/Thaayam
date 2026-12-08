@@ -589,3 +589,8 @@ button.raccrocher { background: #c62828 !important; color: #fff !important; bord
 .style-pion .icone { font-size: 1.8rem; }
 .style-pion.choisi { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .style-pion.verrouille { opacity: 0.45; }
+
+/* Tournoi entre amis */
+.match-tournoi { padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--accent) 15%, transparent); }
+.match-tournoi.moi { font-weight: 700; }
+.match-tournoi .gagnant { color: #2ecc71; font-weight: 800; }

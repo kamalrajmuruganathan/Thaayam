@@ -24,6 +24,7 @@ import { noterFin, resumeStats, normaliserStats, statsVides } from '../moteur/st
 import { noterPartie, normaliserProgression } from '../moteur/progression.js';
 import Progression, { ResumeProgression, GainPartie } from './src/ecrans/Progression';
 import Problemes from './src/ecrans/Problemes';
+import Tournoi, { CarteTournoi } from './src/ecrans/Tournoi';
 import { StylePionContexte } from './src/stylePion';
 import { styleValide } from '../moteur/styles.js';
 import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour, jourDe } from '../moteur/jour.js';
@@ -67,6 +68,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   const voirReglesJeu = () => { setRetourRegles(ecran); setEcran('regles'); };
   const [pseudo, setPseudo] = useState('');
   const [code, setCode] = useState('');
+  const [tournoiCode, setTournoiCode] = useState(null);
   const [message, setMessage] = useState('');
   const [mode, setMode] = useState('ligne');
   const [ordiInitial, setOrdiInitial] = useState([false, true, true, true]);
@@ -457,7 +459,10 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   }
 
   let contenu;
-  if (ecran === 'problemes') {
+  if (ecran === 'tournoi' && tournoiCode) {
+    contenu = <Tournoi code={tournoiCode} pseudo={pseudo.trim()} surRetour={() => setEcran('accueil')}
+      surJouer={(r) => ouvrirEnLigne(r.code, r.place, r.jeton)} />;
+  } else if (ecran === 'problemes') {
     contenu = <Problemes surRetour={() => setEcran('accueil')} surReglesJeu={voirReglesJeu} />;
   } else if (ecran === 'progression') {
     contenu = <Progression progression={progression} surRetour={() => setEcran('accueil')}
@@ -596,6 +601,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
             <Bouton titre={occupe ? '…' : t('rejoindre')} desactive={occupe} onPress={rejoindre} />
           </View>
         </Carte>
+        <CarteTournoi pseudo={pseudo.trim()} regles={regles} surOuvrir={(c2) => { setTournoiCode(c2); setEcran('tournoi'); }} />
         <Carte titre={t('jouerAppareil')}>
           <Bouton principal titre={t('contreOrdi')}
             onPress={() => { setMessage(''); setOrdiInitial([false, true, true, true]); setMode('local'); setEcran('reglages'); }} />

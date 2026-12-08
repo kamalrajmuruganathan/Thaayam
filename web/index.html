@@ -60,6 +60,21 @@
         <ol id="jour-classement" class="liste-classement" hidden></ol>
       </div>
 
+      <div id="carte-tournoi" class="carte">
+        <h2 data-i18n="trTitre">🏆 Tournoi entre amis</h2>
+        <p class="attenue petit" data-i18n="trAide"></p>
+        <div class="ligne">
+          <button id="btn-tournoi-4" data-i18n="trCreer4">Créer un tournoi à 4</button>
+          <button id="btn-tournoi-8" data-i18n="trCreer8">Créer un tournoi à 8</button>
+        </div>
+        <div class="ligne">
+          <input id="code-tournoi" maxlength="6" autocapitalize="characters" data-i18n-placeholder="trCodePh" placeholder="Code du tournoi" />
+          <button id="btn-tournoi-rejoindre" data-i18n="trRejoindre">Rejoindre</button>
+        </div>
+        <div id="mes-tournois" class="liste-parties"></div>
+        <p id="message-tournoi" class="message"></p>
+      </div>
+
       <div id="mes-stats" class="carte" hidden>
         <h2 data-i18n="mesStats">Mes statistiques</h2>
         <ul id="liste-stats" class="liste-stats"></ul>
@@ -231,6 +246,27 @@
     </section>
 
     <!-- Revoir une partie -->
+    <section id="ecran-tournoi" class="ecran" hidden>
+      <button id="btn-tournoi-retour" class="retour" data-i18n="retour">← Retour</button>
+      <h2 data-i18n="trTitre">🏆 Tournoi entre amis</h2>
+      <div class="carte">
+        <p id="tournoi-code"></p>
+        <p id="tournoi-gagnant" class="consigne" hidden></p>
+        <div class="ligne">
+          <button id="btn-tournoi-jouer" class="principal" hidden data-i18n="trJouer">▶ Jouer mon match</button>
+          <button id="btn-tournoi-demarrer" class="principal" hidden data-i18n="trDemarrer">Lancer le tournoi</button>
+          <button id="btn-tournoi-actualiser" data-i18n="trActualiser">🔄 Actualiser</button>
+        </div>
+        <p id="tournoi-info" class="attenue petit"></p>
+        <p id="message-tournoi-ecran" class="message"></p>
+      </div>
+      <div class="carte">
+        <h2 id="tournoi-joueurs-titre"></h2>
+        <ul id="tournoi-joueurs" class="liste-stats"></ul>
+      </div>
+      <div id="tournoi-tableau"></div>
+    </section>
+
     <section id="ecran-progression" class="ecran" hidden>
       <button id="btn-progression-retour" class="retour" data-i18n="retour">← Retour</button>
       <h2 data-i18n="progTitre">📈 Ma progression</h2>

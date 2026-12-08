@@ -247,6 +247,7 @@ begin
         from thaayam_jetons j where j.code = p_code and j.joueur is not null
       on conflict do nothing;
     perform thaayam_coter(p_code, (p_etat ->> 'gagnant')::int);
+    perform thaayam_tournoi_fin(p_code, (p_etat ->> 'gagnant')::int);
   end if;
   return v_partie.version + 1;
 end $$;
@@ -756,3 +757,205 @@ revoke all on function public.thaayam_noter_jour(uuid, uuid, date, boolean, inte
 revoke all on function public.thaayam_jour_classement(uuid, uuid, date) from public;
 grant execute on function public.thaayam_noter_jour(uuid, uuid, date, boolean, integer) to anon, authenticated;
 grant execute on function public.thaayam_jour_classement(uuid, uuid, date) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Tournoi entre amis : 4 ou 8 joueurs, élimination directe, chaque match = une partie en ligne à 2.
+-- ---------------------------------------------------------------------
+create table if not exists public.thaayam_tournois (
+  code     text primary key,
+  createur uuid not null references public.thaayam_joueurs(id) on delete cascade,
+  taille   integer not null check (taille in (4, 8)),
+  regles   jsonb not null,
+  statut   text not null default 'inscription' check (statut in ('inscription', 'en_cours', 'fini')),
+  gagnant  uuid references public.thaayam_joueurs(id) on delete set null,
+  cree_le  timestamptz not null default now()
+);
+create table if not exists public.thaayam_tournoi_joueurs (
+  code    text not null references public.thaayam_tournois(code) on delete cascade,
+  joueur  uuid not null references public.thaayam_joueurs(id) on delete cascade,
+  entre_le timestamptz not null default now(),
+  primary key (code, joueur)
+);
+create table if not exists public.thaayam_tournoi_matchs (
+  code    text not null references public.thaayam_tournois(code) on delete cascade,
+  tour    integer not null,
+  numero  integer not null,
+  j1      uuid references public.thaayam_joueurs(id) on delete set null,
+  j2      uuid references public.thaayam_joueurs(id) on delete set null,
+  partie  text,
+  gagnant uuid references public.thaayam_joueurs(id) on delete set null,
+  primary key (code, tour, numero)
+);
+create index if not exists thaayam_tournoi_matchs_partie on public.thaayam_tournoi_matchs (partie);
+alter table public.thaayam_tournois enable row level security;
+alter table public.thaayam_tournoi_joueurs enable row level security;
+alter table public.thaayam_tournoi_matchs enable row level security;
+revoke all on public.thaayam_tournois, public.thaayam_tournoi_joueurs, public.thaayam_tournoi_matchs from anon, authenticated;
+
+create or replace function public.thaayam_tournoi_creer(p_joueur uuid, p_secret uuid, p_taille integer, p_regles jsonb)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_code text;
+  alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  if p_taille not in (4, 8) then raise exception 'Taille invalide'; end if;
+  if p_regles is null or jsonb_typeof(p_regles) <> 'object' or pg_column_size(p_regles) > 4000 then raise exception 'Règles invalides'; end if;
+  if (select count(*) from thaayam_tournois where createur = p_joueur and statut <> 'fini') >= 3 then
+    raise exception 'Trop de tournois en cours';
+  end if;
+  loop
+    v_code := 'T';
+    for i in 1..5 loop v_code := v_code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1); end loop;
+    exit when not exists (select 1 from thaayam_tournois where code = v_code);
+  end loop;
+  insert into thaayam_tournois (code, createur, taille, regles) values (v_code, p_joueur, p_taille, p_regles);
+  insert into thaayam_tournoi_joueurs (code, joueur) values (v_code, p_joueur);
+  return v_code;
+end $$;
+
+create or replace function public.thaayam_tournoi_rejoindre(p_joueur uuid, p_secret uuid, p_code text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_t thaayam_tournois%rowtype;
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  select * into v_t from thaayam_tournois where code = upper(btrim(p_code)) for update;
+  if not found then raise exception 'Tournoi introuvable'; end if;
+  if exists (select 1 from thaayam_tournoi_joueurs where code = v_t.code and joueur = p_joueur) then return; end if;
+  if v_t.statut <> 'inscription' then raise exception 'Le tournoi a déjà commencé'; end if;
+  if (select count(*) from thaayam_tournoi_joueurs where code = v_t.code) >= v_t.taille then raise exception 'Le tournoi est complet'; end if;
+  insert into thaayam_tournoi_joueurs (code, joueur) values (v_t.code, p_joueur);
+end $$;
+
+create or replace function public.thaayam_tournoi_demarrer(p_joueur uuid, p_secret uuid, p_code text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_t thaayam_tournois%rowtype;
+  v_ids uuid[];
+  i integer;
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  select * into v_t from thaayam_tournois where code = p_code for update;
+  if not found then raise exception 'Tournoi introuvable'; end if;
+  if v_t.createur <> p_joueur then raise exception 'Seul le créateur peut lancer le tournoi'; end if;
+  if v_t.statut <> 'inscription' then return; end if;
+  select array_agg(joueur order by random()) into v_ids from thaayam_tournoi_joueurs where code = p_code;
+  if coalesce(array_length(v_ids, 1), 0) <> v_t.taille then raise exception 'Il manque des joueurs'; end if;
+  for i in 1..(v_t.taille / 2) loop
+    insert into thaayam_tournoi_matchs (code, tour, numero, j1, j2) values (p_code, 1, i, v_ids[2 * i - 1], v_ids[2 * i]);
+  end loop;
+  update thaayam_tournois set statut = 'en_cours' where code = p_code;
+end $$;
+
+-- Associe la partie en ligne créée pour mon match (la première créée est gardée) ; renvoie le code de la partie du match.
+create or replace function public.thaayam_tournoi_lier(p_joueur uuid, p_secret uuid, p_code text, p_partie text)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_m thaayam_tournoi_matchs%rowtype;
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  select * into v_m from thaayam_tournoi_matchs
+   where code = p_code and gagnant is null and (j1 = p_joueur or j2 = p_joueur)
+   order by tour desc limit 1 for update;
+  if not found then raise exception 'Pas de match à jouer'; end if;
+  if v_m.partie is null and exists (select 1 from thaayam_parties where code = p_partie) then
+    update thaayam_tournoi_matchs set partie = p_partie where code = v_m.code and tour = v_m.tour and numero = v_m.numero;
+    return p_partie;
+  end if;
+  return v_m.partie;
+end $$;
+
+-- Fin d'une partie en ligne : si c'est un match de tournoi, le gagnant passe au tour suivant (appelée par thaayam_jouer).
+create or replace function public.thaayam_tournoi_fin(p_partie text, p_gagnant integer)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_m thaayam_tournoi_matchs%rowtype;
+  v_g uuid;
+  v_restants integer;
+  v_gagnants uuid[];
+  i integer;
+begin
+  select * into v_m from thaayam_tournoi_matchs where partie = p_partie and gagnant is null for update;
+  if not found then return; end if;
+  select joueur into v_g from thaayam_jetons where code = p_partie and place = p_gagnant;
+  if v_g is null or v_g not in (v_m.j1, v_m.j2) then return; end if; -- partie jouée par d'autres : ignorée
+  update thaayam_tournoi_matchs set gagnant = v_g where code = v_m.code and tour = v_m.tour and numero = v_m.numero;
+  select count(*) into v_restants from thaayam_tournoi_matchs where code = v_m.code and tour = v_m.tour and gagnant is null;
+  if v_restants > 0 then return; end if;
+  select array_agg(gagnant order by numero) into v_gagnants from thaayam_tournoi_matchs where code = v_m.code and tour = v_m.tour;
+  if array_length(v_gagnants, 1) = 1 then
+    update thaayam_tournois set statut = 'fini', gagnant = v_gagnants[1] where code = v_m.code;
+    return;
+  end if;
+  for i in 1..(array_length(v_gagnants, 1) / 2) loop
+    insert into thaayam_tournoi_matchs (code, tour, numero, j1, j2) values (v_m.code, v_m.tour + 1, i, v_gagnants[2 * i - 1], v_gagnants[2 * i])
+      on conflict do nothing;
+  end loop;
+end $$;
+
+-- État d'un tournoi (pour un de ses joueurs) : joueurs, matchs, mon match à jouer.
+create or replace function public.thaayam_tournoi_etat(p_joueur uuid, p_secret uuid, p_code text)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_t thaayam_tournois%rowtype;
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  select * into v_t from thaayam_tournois where code = upper(btrim(p_code));
+  if not found then raise exception 'Tournoi introuvable'; end if;
+  if not exists (select 1 from thaayam_tournoi_joueurs where code = v_t.code and joueur = p_joueur) then
+    raise exception 'Tu ne fais pas partie de ce tournoi';
+  end if;
+  return jsonb_build_object(
+    'code', v_t.code, 'taille', v_t.taille, 'statut', v_t.statut, 'regles', v_t.regles,
+    'createur', v_t.createur = p_joueur,
+    'gagnant', (select pseudo from thaayam_joueurs where id = v_t.gagnant),
+    'joueurs', coalesce((select jsonb_agg(jsonb_build_object('pseudo', j.pseudo, 'moi', j.id = p_joueur) order by tj.entre_le)
+        from thaayam_tournoi_joueurs tj join thaayam_joueurs j on j.id = tj.joueur where tj.code = v_t.code), '[]'::jsonb),
+    'matchs', coalesce((select jsonb_agg(jsonb_build_object(
+        'tour', m.tour, 'numero', m.numero,
+        'j1', (select pseudo from thaayam_joueurs where id = m.j1), 'j2', (select pseudo from thaayam_joueurs where id = m.j2),
+        'gagnant', (select pseudo from thaayam_joueurs where id = m.gagnant),
+        'moi', p_joueur in (m.j1, m.j2), 'partie', case when p_joueur in (m.j1, m.j2) then m.partie end,
+        'aJouer', p_joueur in (m.j1, m.j2) and m.gagnant is null) order by m.tour, m.numero)
+      from thaayam_tournoi_matchs m where m.code = v_t.code), '[]'::jsonb));
+end $$;
+
+-- Mes tournois (pas encore finis, ou finis depuis moins de 7 jours).
+create or replace function public.thaayam_mes_tournois(p_joueur uuid, p_secret uuid)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  return coalesce((select jsonb_agg(jsonb_build_object('code', t.code, 'statut', t.statut, 'taille', t.taille,
+      'joueurs', (select count(*) from thaayam_tournoi_joueurs x where x.code = t.code)) order by t.cree_le desc)
+    from thaayam_tournois t join thaayam_tournoi_joueurs tj on tj.code = t.code and tj.joueur = p_joueur
+   where t.statut <> 'fini' or t.cree_le > now() - interval '7 days'), '[]'::jsonb);
+end $$;
+
+revoke all on function public.thaayam_tournoi_creer(uuid, uuid, integer, jsonb) from public;
+revoke all on function public.thaayam_tournoi_rejoindre(uuid, uuid, text) from public;
+revoke all on function public.thaayam_tournoi_demarrer(uuid, uuid, text) from public;
+revoke all on function public.thaayam_tournoi_lier(uuid, uuid, text, text) from public;
+revoke all on function public.thaayam_tournoi_fin(text, integer) from public, anon, authenticated;
+revoke all on function public.thaayam_tournoi_etat(uuid, uuid, text) from public;
+revoke all on function public.thaayam_mes_tournois(uuid, uuid) from public;
+grant execute on function public.thaayam_tournoi_creer(uuid, uuid, integer, jsonb) to anon, authenticated;
+grant execute on function public.thaayam_tournoi_rejoindre(uuid, uuid, text) to anon, authenticated;
+grant execute on function public.thaayam_tournoi_demarrer(uuid, uuid, text) to anon, authenticated;
+grant execute on function public.thaayam_tournoi_lier(uuid, uuid, text, text) to anon, authenticated;
+grant execute on function public.thaayam_tournoi_etat(uuid, uuid, text) to anon, authenticated;
+grant execute on function public.thaayam_mes_tournois(uuid, uuid) to anon, authenticated;

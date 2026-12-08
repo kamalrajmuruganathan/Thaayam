@@ -35,6 +35,11 @@
 - Équipes 2 contre 2 (`regles.equipes`, seulement à 4 joueurs) : `partenaire`, `allies`, `aGagne` (partie.js) ; pas de capture
   ni de blocage entre partenaires ; un joueur qui a fini est sauté ; l'équipe gagne quand les deux ont fini (`gagnant` = le
   dernier) ; IA alliée (ia.js) ; stats/progression via `aGagne` ; SQL : résultat du partenaire et cote d'équipe (`thaayam_coter`).
+- Tournoi entre amis (4 ou 8 joueurs, élimination directe, tirage au sort au lancement) : tables `thaayam_tournois`,
+  `thaayam_tournoi_joueurs`, `thaayam_tournoi_matchs`, RPC `thaayam_tournoi_creer/rejoindre/demarrer/lier/etat`,
+  `thaayam_mes_tournois` ; `thaayam_jouer` appelle `thaayam_tournoi_fin` (vainqueur qualifié pour le tour suivant) ;
+  `tournoiJouerMatch` (en-ligne.js) crée la partie du match ou rejoint celle de l'adversaire. Site : carte
+  `carte-tournoi` + `ecran-tournoi` ; appli : `app/src/ecrans/Tournoi.js` (`CarteTournoi`).
 - Partie guidée : `moteur/guide.js` (`conseilGuide`, `lancerGuide`). Classement : `moteur/classement.js`
   (tri par cote en ligne si le serveur la donne, puis victoires).
 - Progression (toutes les parties, sur l'appareil) : `moteur/progression.js` (`noterPartie`, `noterAnalyse`, XP et niveaux

@@ -153,6 +153,7 @@ function afficherAccueil() {
   afficherMesParties();
   afficherProgressionAccueil();
   afficherJour();
+  afficherMesTournois();
   $('btn-reprendre').hidden = !partieLocaleGardee();
   afficherStats();
   afficherReplays();
@@ -204,6 +205,93 @@ function noterStats(etat) {
     zone.hidden = false;
   }
 }
+
+// ---------------------------------------------------------------- tournoi entre amis
+let tournoi = null; // état du tournoi affiché
+let minuteurTournoi = null;
+const nomTour = (taille, tour) => {
+  const restants = Math.log2(taille) - tour + 1;
+  return restants === 1 ? t('trFinale') : restants === 2 ? t('trDemi') : t('trQuarts');
+};
+const etatTournoi = (statut) => t(statut === 'inscription' ? 'trEtatInscription' : statut === 'fini' ? 'trEtatFini' : 'trEtatEnCours');
+async function afficherMesTournois() {
+  const zone = $('mes-tournois');
+  try {
+    const liste = await (await obtenirEnLigne()).mesTournois();
+    zone.replaceChildren(...(liste.length ? [el('p', { class: 'attenue petit' }, t('trMes'))] : []), ...liste.map((x) => {
+      const b = el('button', {}, el('span', { class: 'code-partie' }, x.code), ' ', el('span', { class: 'petit' }, `${etatTournoi(x.statut)} · ${x.joueurs}/${x.taille}`));
+      b.addEventListener('click', () => ouvrirTournoi(x.code));
+      return b;
+    }));
+  } catch { zone.replaceChildren(); }
+}
+async function ouvrirTournoi(code) {
+  try {
+    tournoi = await (await obtenirEnLigne()).tournoiEtat(code);
+    aller('tournoi');
+    dessinerTournoi();
+    clearInterval(minuteurTournoi);
+    minuteurTournoi = setInterval(() => { if ($('ecran-tournoi').hidden) clearInterval(minuteurTournoi); else rafraichirTournoi(); }, 10000);
+  } catch (e) {
+    message('message-tournoi', traduireErreur(e.message, t), true);
+  }
+}
+async function rafraichirTournoi() {
+  if (!tournoi) return;
+  try { tournoi = await (await obtenirEnLigne()).tournoiEtat(tournoi.code); dessinerTournoi(); } catch { /* hors ligne */ }
+}
+function dessinerTournoi() {
+  const x = tournoi;
+  $('tournoi-code').textContent = t('trCode', { code: x.code });
+  $('tournoi-gagnant').hidden = !x.gagnant;
+  $('tournoi-gagnant').textContent = x.gagnant ? t('trGagnant', { nom: x.gagnant }) : '';
+  $('tournoi-joueurs-titre').textContent = t('trJoueurs', { n: x.joueurs.length, t: x.taille });
+  $('tournoi-joueurs').replaceChildren(...x.joueurs.map((j) => el('li', { class: j.moi ? 'moi' : '' }, j.pseudo + (j.moi ? t('toi') : ''))));
+  const aJouer = x.matchs.find((m) => m.aJouer);
+  $('btn-tournoi-jouer').hidden = !(x.statut === 'en_cours' && aJouer);
+  $('btn-tournoi-demarrer').hidden = !(x.statut === 'inscription' && x.createur);
+  $('btn-tournoi-demarrer').disabled = x.joueurs.length !== x.taille;
+  $('tournoi-info').textContent = x.statut === 'inscription' ? `${t('trAttente')} ${x.createur ? '' : t('trAttenteCreateur')}` : '';
+  // Tableau : un bloc par tour
+  const tours = [...new Set(x.matchs.map((m) => m.tour))];
+  $('tournoi-tableau').replaceChildren(...tours.map((tour) => el('div', { class: 'carte' },
+    el('h2', {}, nomTour(x.taille, tour)),
+    ...x.matchs.filter((m) => m.tour === tour).map((m) => el('div', { class: `match-tournoi${m.moi ? ' moi' : ''}` },
+      el('span', { class: m.gagnant && m.gagnant === m.j1 ? 'gagnant' : '' }, m.j1 || '?'),
+      el('span', { class: 'attenue' }, ' – '),
+      el('span', { class: m.gagnant && m.gagnant === m.j2 ? 'gagnant' : '' }, m.j2 || '?'),
+      el('span', { class: 'attenue petit' }, m.gagnant ? ` · 🏆 ${m.gagnant}` : ` · ${t('trAJouer')}`))))));
+}
+async function creerTournoi(taille) {
+  if (!pseudo()) return message('message-tournoi', t('trProfil'), true);
+  try {
+    const regles = avecReglesFixes(copieRegles());
+    const code = await (await obtenirEnLigne()).tournoiCreer(pseudo(), taille, regles);
+    await ouvrirTournoi(code);
+  } catch (e) { message('message-tournoi', traduireErreur(e.message, t), true); }
+}
+$('btn-tournoi-4').addEventListener('click', () => creerTournoi(4));
+$('btn-tournoi-8').addEventListener('click', () => creerTournoi(8));
+$('btn-tournoi-rejoindre').addEventListener('click', async () => {
+  const code = $('code-tournoi').value.trim().toUpperCase();
+  if (!pseudo()) return message('message-tournoi', t('trProfil'), true);
+  try {
+    await (await obtenirEnLigne()).tournoiRejoindre(pseudo(), code);
+    await ouvrirTournoi(code);
+  } catch (e) { message('message-tournoi', traduireErreur(e.message, t), true); }
+});
+$('btn-tournoi-demarrer').addEventListener('click', async () => {
+  try { await (await obtenirEnLigne()).tournoiDemarrer(tournoi.code); await rafraichirTournoi(); } catch (e) { message('message-tournoi-ecran', traduireErreur(e.message, t), true); }
+});
+$('btn-tournoi-actualiser').addEventListener('click', rafraichirTournoi);
+$('btn-tournoi-jouer').addEventListener('click', async () => {
+  try {
+    const r = await (await obtenirEnLigne()).tournoiJouerMatch(tournoi, pseudo());
+    clearInterval(minuteurTournoi);
+    await ouvrirPartieEnLigne(r.code, r.place, r.jeton);
+  } catch (e) { message('message-tournoi-ecran', traduireErreur(e.message, t), true); }
+});
+$('btn-tournoi-retour').addEventListener('click', () => { clearInterval(minuteurTournoi); aller('accueil'); afficherAccueil(); });
 
 // ---------------------------------------------------------------- partie du jour
 function lireJour() {

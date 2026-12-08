@@ -68,6 +68,51 @@ export function creerEnLigne(client, stockage) {
       return { profil: p, ...r };
     },
 
+    // ------------------------------------------------------------ tournois entre amis
+    /** Profil de l'appareil (créé avec ce pseudo s'il n'existe pas encore). */
+    async profilOuCreer(pseudo) {
+      return (await lireProfil()) || this.profil(pseudo);
+    },
+    /** Crée un tournoi de 4 ou 8 joueurs ; renvoie son code (« TXXXXX »). */
+    async tournoiCreer(pseudo, taille, regles) {
+      const p = await this.profilOuCreer(pseudo);
+      return rpc(client, 'thaayam_tournoi_creer', { p_joueur: p.id, p_secret: p.secret, p_taille: taille, p_regles: regles });
+    },
+    async tournoiRejoindre(pseudo, code) {
+      const p = await this.profilOuCreer(pseudo);
+      await rpc(client, 'thaayam_tournoi_rejoindre', { p_joueur: p.id, p_secret: p.secret, p_code: code.trim().toUpperCase() });
+    },
+    async tournoiDemarrer(code) {
+      const p = await lireProfil();
+      await rpc(client, 'thaayam_tournoi_demarrer', { p_joueur: p.id, p_secret: p.secret, p_code: code });
+    },
+    /** État : { code, taille, statut, createur, gagnant, joueurs: [{ pseudo, moi }], matchs: [{ tour, numero, j1, j2, gagnant, moi, partie, aJouer }] }. */
+    async tournoiEtat(code) {
+      const p = await lireProfil();
+      if (!p) throw new Error('Tu ne fais pas partie de ce tournoi');
+      return rpc(client, 'thaayam_tournoi_etat', { p_joueur: p.id, p_secret: p.secret, p_code: code });
+    },
+    /** Mes tournois en cours ou récents : [{ code, statut, taille, joueurs }]. */
+    async mesTournois() {
+      const p = await lireProfil();
+      if (!p) return [];
+      try { return (await rpc(client, 'thaayam_mes_tournois', { p_joueur: p.id, p_secret: p.secret })) || []; } catch { return []; }
+    },
+    /**
+     * Partie de mon match : la rejoint si l'adversaire l'a déjà créée, sinon la crée (règles du tournoi).
+     * Renvoie { code, place, jeton }.
+     */
+    async tournoiJouerMatch(tournoi, pseudo) {
+      const p = await lireProfil();
+      const match = (tournoi.matchs || []).find((m) => m.aJouer);
+      if (!match) throw new Error('Pas de match à jouer');
+      if (match.partie) return this.rejoindre(match.partie, pseudo);
+      const r = await this.creer(tournoi.regles, pseudo);
+      const partie = await rpc(client, 'thaayam_tournoi_lier', { p_joueur: p.id, p_secret: p.secret, p_code: tournoi.code, p_partie: r.code });
+      if (partie && partie !== r.code) return this.rejoindre(partie, pseudo); // l'adversaire a été plus rapide
+      return r;
+    },
+
     /** Partie du jour : enregistre le résultat du premier essai (rien sans profil). */
     async noterJour(jour, gagne, lancers) {
       const p = await lireProfil();
