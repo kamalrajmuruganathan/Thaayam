@@ -24,6 +24,7 @@ import { noterFin, resumeStats, normaliserStats, statsVides } from '../moteur/st
 import { noterPartie, normaliserProgression } from '../moteur/progression.js';
 import Progression, { ResumeProgression, GainPartie } from './src/ecrans/Progression';
 import Problemes from './src/ecrans/Problemes';
+import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour, jourDe } from '../moteur/jour.js';
 
 export default function App() {
   return (
@@ -114,9 +115,9 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
     const m = setTimeout(() => {
       const s = sessionRef.current;
       if (!s || s.etat !== e) return;
-      if (e.phase === 'lancer') agir(lancer(e));
+      if (e.phase === 'lancer') agir(e.partieDuJour ? lancerDuJour(e) : lancer(e));
       else {
-        const coup = choisirCoup(e);
+        const coup = e.partieDuJour ? coupOrdiDuJour(e) : choisirCoup(e);
         if (coup) agir(jouer(e, coup.pion, !!coup.groupe, coup.ival));
       }
     }, e.phase === 'lancer' ? 450 : 550);
@@ -136,6 +137,36 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
     return () => { actif = false; };
   }, [ecran]);
   const [progression, setProgression] = useState(normaliserProgression(null));
+  // Partie du jour : { etat: texte, rejouer: bool, classement: [] } sur l'accueil ; texte du résultat en fin de partie
+  const [jourInfo, setJourInfo] = useState(null);
+  const [texteJour, setTexteJour] = useState('');
+  const lireJour = async () => { try { return JSON.parse((await stockage.lire('thaayam:jour')) || 'null') || {}; } catch { return {}; } };
+  const texteResultatJour = (r) => (r.gagne ? t('jrGagne', { n: r.lancers }) : t('jrPerdue', { n: r.lancers }));
+  useEffect(() => {
+    if (ecran !== 'accueil') return undefined;
+    let actif = true;
+    (async () => {
+      const jour = jourDe();
+      const s = await lireJour();
+      const info = { etat: s.jour === jour && s.resultat ? texteResultatJour(s.resultat) : s.jour === jour && s.commence ? t('jrEnCours') : t('jrPasJouee'),
+        rejouer: s.jour === jour && !!s.commence, classement: [] };
+      if (actif) setJourInfo(info);
+      try {
+        const liste = trierJour(await enLigne.classementJour(jour));
+        if (actif) setJourInfo({ ...info, classement: liste });
+      } catch { /* hors ligne */ }
+    })();
+    return () => { actif = false; };
+  }, [ecran, langue]);
+  /** Nouvelle partie du jour ; à partir du 2e essai de la journée, c'est de l'entraînement. */
+  const nouvellePartieJour = async () => {
+    const jour = jourDe();
+    const s = await lireJour();
+    const e = nouvellePartieDuJour(pseudo.trim(), jour);
+    if (s.jour === jour && s.commence) e.entrainement = true;
+    else await stockage.ecrire('thaayam:jour', JSON.stringify({ jour, commence: true }));
+    return e;
+  };
   const [gain, setGain] = useState(null);
 
   // Compte chaque partie terminée une seule fois
@@ -157,6 +188,19 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
       setProgression(r.progression);
       return stockage.ecrire('thaayam:progression', JSON.stringify(r.progression));
     }).catch(() => {});
+    // Partie du jour : résultat du premier essai, envoyé au classement entre amis
+    const rj = resultatDuJour(e);
+    setTexteJour('');
+    if (rj) {
+      lireJour().then(async (s) => {
+        const officiel = !e.entrainement && s.jour === e.partieDuJour && !s.resultat;
+        if (officiel) {
+          await stockage.ecrire('thaayam:jour', JSON.stringify({ ...s, resultat: rj }));
+          enLigne.noterJour(e.partieDuJour, rj.gagne, rj.lancers).catch(() => {});
+        }
+        setTexteJour(`${t('jrTitre')} : ${texteResultatJour(rj)}${officiel ? '' : ` (${t('jrEntrainementCourt')})`}`);
+      }).catch(() => {});
+    }
     // Garder les 5 dernières parties pour les revoir
     if (Array.isArray(e.histo) && e.histo.length) {
       stockage.lire('thaayam:replays').then((x) => {
@@ -470,12 +514,13 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
         message={message} surAction={agir} surQuitter={quitter} surReglesJeu={voirReglesJeu}
         bulle={bulle} surReaction={session.mode === 'ligne' ? reagir : null}
         surRevanche={session.mode === 'ligne' ? revanche : null} revancheExiste={!!(session.partie && session.partie.revanche)}
-        surRejouer={() => setSession((s) => ({
+        surRejouer={() => (session.etat.partieDuJour ? nouvellePartieJour().then((e) => setSession((s) => ({ ...s, etat: e }))) : setSession((s) => ({
           ...s,
           etat: s.guide ? nouvellePartieGuidee(pseudo.trim())
             : nouvellePartie(s.etat.regles, s.etat.joueurs.map((j) => ({ nom: j.nom, ordi: j.ordi || false }))),
-        }))} />
+        })))} />
       {session.etat.phase === 'fini' ? <GainPartie gain={gain} /> : null}
+      {session.etat.phase === 'fini' && texteJour ? <Texte style={{ textAlign: 'center', fontWeight: '700' }}>{texteJour}</Texte> : null}
       {session.mode === 'ligne' ? discussion(session) : null}
       </>
     );
@@ -492,6 +537,26 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
         </Carte>
         <Carte titre={t('apparence')}>
           <Choix options={THEMES.map(({ code: c2, icone }) => [c2, `${icone} ${t(c2)}`])} valeur={theme} onChange={choisirTheme} />
+        </Carte>
+        <Carte titre={t('jrTitre')}>
+          <Texte attenue style={{ fontSize: 13 }}>{t('jrAide')}</Texte>
+          {jourInfo ? <Texte style={{ fontWeight: '700' }}>{jourInfo.etat}</Texte> : null}
+          <Bouton principal titre={jourInfo && jourInfo.rejouer ? t('jrRejouer') : t('jrJouer')} onPress={async () => {
+            if (!pseudo.trim()) return setMessage(t('errPseudo'));
+            setMessage('');
+            setSession({ mode: 'local', etat: await nouvellePartieJour() });
+            setEcran('jeu');
+          }} />
+          {jourInfo && jourInfo.classement.length ? (
+            <View style={{ gap: 4 }}>
+              <Texte attenue style={{ fontSize: 13 }}>{t('jrClassement')}</Texte>
+              {jourInfo.classement.map((x) => (
+                <Texte key={`${x.rang}-${x.pseudo}`} style={{ fontWeight: x.moi ? '800' : '400' }}>
+                  {['🥇', '🥈', '🥉'][x.rang - 1] || `${x.rang}.`} {x.pseudo}{x.moi ? t('toi') : ''} · {texteResultatJour(x)}
+                </Texte>
+              ))}
+            </View>
+          ) : null}
         </Carte>
         <Carte titre={t('progTitre')}>
           <ResumeProgression progression={progression} />

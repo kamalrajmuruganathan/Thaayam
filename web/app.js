@@ -7,6 +7,7 @@ import { cle } from './moteur/plateau.js';
 import { choisirCoup } from './moteur/ia.js';
 import { analyserCoup, resumerAnalyse } from './moteur/analyse.js';
 import { problemesDuJour, verifierProbleme, jourDe } from './moteur/problemes.js';
+import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour } from './moteur/jour.js';
 import { sons, sonActif, basculerSon, vibrationsActives, basculerVibrations, vibrer } from './sons.js';
 import { creerAppel, appelsPossibles } from './appel.js';
 import { nouvellePartieGuidee, lancerGuide, conseilGuide } from './moteur/guide.js';
@@ -150,6 +151,7 @@ function afficherAccueil() {
   $('hors-ligne').hidden = navigator.onLine !== false;
   afficherMesParties();
   afficherProgressionAccueil();
+  afficherJour();
   $('btn-reprendre').hidden = !partieLocaleGardee();
   afficherStats();
   afficherReplays();
@@ -187,7 +189,57 @@ function noterStats(etat) {
   const r = noterPartie(lireProgression(), etat, infos);
   memoire.ecrire('thaayam:progression', JSON.stringify(r.progression));
   montrerGain(r.gain);
+  // Partie du jour : résultat du premier essai, envoyé au classement entre amis
+  const rj = resultatDuJour(etat);
+  if (rj) {
+    const s = lireJour();
+    const officiel = !etat.entrainement && s.jour === etat.partieDuJour && !s.resultat;
+    if (officiel) {
+      memoire.ecrire('thaayam:jour', JSON.stringify({ ...s, resultat: rj }));
+      obtenirEnLigne().then((api) => api.noterJour(etat.partieDuJour, rj.gagne, rj.lancers)).catch(() => {});
+    }
+    const zone = $('gain-partie');
+    zone.append(el('div', { class: 'gain-plus' }, `${t('jrTitre')} : ${texteResultatJour(rj)}${officiel ? '' : ` (${t('jrEntrainementCourt')})`}`));
+    zone.hidden = false;
+  }
 }
+
+// ---------------------------------------------------------------- partie du jour
+function lireJour() {
+  try { return JSON.parse(memoire.lire('thaayam:jour') || 'null') || {}; } catch { return {}; }
+}
+const texteResultatJour = (r) => (r.gagne ? t('jrGagne', { n: r.lancers }) : t('jrPerdue', { n: r.lancers }));
+/** Nouvelle partie du jour ; à partir du 2e essai de la journée, c'est de l'entraînement. */
+function nouvellePartieJour() {
+  const jour = jourDe();
+  const s = lireJour();
+  const e = nouvellePartieDuJour(pseudo(), jour);
+  if (s.jour === jour && s.commence) e.entrainement = true;
+  else memoire.ecrire('thaayam:jour', JSON.stringify({ jour, commence: true }));
+  return e;
+}
+async function afficherJour() {
+  const jour = jourDe();
+  const s = lireJour();
+  const etat = s.jour === jour && s.resultat ? texteResultatJour(s.resultat) : s.jour === jour && s.commence ? t('jrEnCours') : t('jrPasJouee');
+  $('jour-etat').textContent = etat;
+  $('btn-jour').textContent = s.jour === jour && s.commence ? t('jrRejouer') : t('jrJouer');
+  const ol = $('jour-classement');
+  try {
+    const liste = trierJour(await (await obtenirEnLigne()).classementJour(jour));
+    ol.hidden = !liste.length;
+    ol.replaceChildren(el('li', { class: 'attenue petit' }, t('jrClassement')), ...liste.map((x) => el('li', { class: x.moi ? 'moi' : '' },
+      el('span', { class: 'rang' }, ['🥇', '🥈', '🥉'][x.rang - 1] || `${x.rang}.`),
+      el('div', { class: 'qui' }, el('div', { class: 'nom' }, x.pseudo + (x.moi ? t('toi') : '')),
+        el('div', { class: 'attenue petit' }, texteResultatJour(x))))));
+  } catch { ol.hidden = true; }
+}
+$('btn-jour').addEventListener('click', () => {
+  if (!pseudo()) return message('message-accueil', t('errPseudo'), true);
+  session = { mode: 'local', etat: nouvellePartieJour() };
+  aller('jeu');
+  dessinerJeu();
+});
 
 // ---------------------------------------------------------------- progression (XP, niveaux, cote, trophées, défis)
 function lireProgression() {
@@ -1208,9 +1260,9 @@ function faireJouerOrdi() {
     if (s !== e) return; // la partie a changé entre-temps
     if (e.phase === 'lancer') {
       secouerDes();
-      appliquer(lancer(e, tirageAleatoire()));
+      appliquer(e.partieDuJour ? lancerDuJour(e) : lancer(e, tirageAleatoire()));
     } else {
-      const coup = choisirCoup(e);
+      const coup = e.partieDuJour ? coupOrdiDuJour(e) : choisirCoup(e);
       if (coup) appliquer(jouer(e, coup.pion, !!coup.groupe, coup.ival));
     }
   }, e.phase === 'lancer' ? 450 : 550);
@@ -1417,7 +1469,8 @@ function tirageAleatoire() {
 $('btn-lancer').addEventListener('click', () => {
   if (!jePeuxJouer() || session.etat.phase !== 'lancer') return;
   secouerDes();
-  appliquer(lancer(session.etat, tirageAleatoire(), session.guide ? lancerGuide(session.etat) : null));
+  appliquer(session.etat.partieDuJour ? lancerDuJour(session.etat)
+    : lancer(session.etat, tirageAleatoire(), session.guide ? lancerGuide(session.etat) : null));
 });
 $('btn-entrer').addEventListener('click', () => {
   const coup = coupsPossibles(session.etat).find((c) => c.depuis === -1 && !c.groupe && (c.ival == null || c.ival === session.ival));
@@ -1440,6 +1493,7 @@ $('btn-rejouer').addEventListener('click', () => {
   const e = session && session.etat;
   if (!e || session.mode !== 'local') return;
   session.etat = session.guide ? nouvellePartieGuidee(pseudo())
+    : e.partieDuJour ? nouvellePartieJour()
     : nouvellePartie(e.regles, e.joueurs.map((j) => ({ nom: j.nom, ordi: j.ordi || false })));
   session.statsNotees = null;
   dessinerJeu();

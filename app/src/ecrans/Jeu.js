@@ -5,6 +5,7 @@ import { lancerGuide, conseilGuide } from '../../../moteur/guide.js';
 import { sonActif, vibrationsActives, basculerSon, basculerVibrations } from '../sons';
 import { Plateau, Cauri } from '../Plateau';
 import { lancer, jouer, coupsPossibles, geometrie } from '../../../moteur/partie.js';
+import { lancerDuJour } from '../../../moteur/jour.js';
 import { nomLancer } from '../../../moteur/regles.js';
 import { REACTIONS } from '../../../moteur/en-ligne.js';
 import { traduireJournal, traduireNom, traduireReaction, resumeReglesTraduit } from '../../../moteur/i18n.js';
@@ -141,7 +142,7 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {etat.phase !== 'fini' ? (
             <Bouton style={{ flex: 1 }} principal titre={t('lancer')} desactive={!(peut && etat.phase === 'lancer')}
-              onPress={() => surAction(lancer(etat, Math.random, guide ? lancerGuide(etat) : null))} />
+              onPress={() => surAction(etat.partieDuJour ? lancerDuJour(etat) : lancer(etat, Math.random, guide ? lancerGuide(etat) : null))} />
           ) : null}
           {entree ? <Bouton style={{ flex: 1 }} titre={t('entrerPion')} onPress={() => { setIval(null); surAction(jouer(etat, entree.pion, false, entree.ival)); }} /> : null}
           {groupe ? <Bouton style={{ flex: 1 }} titre={t('entrerGroupe', { n: groupe.groupe.length })} onPress={() => { setIval(null); surAction(jouer(etat, groupe.pion, true, groupe.ival)); }} /> : null}

@@ -775,3 +775,27 @@ test('problèmes du jour : 3 positions identiques pour tous, meilleur coup recon
   r = noterProbleme(r.progression, '2026-12-11#0', '2026-12-11', true);
   assert.equal(r.progression.problemes.serie, 1);
 });
+
+test('partie du jour : mêmes dés pour tous, ordinateur reproductible, score et classement', async () => {
+  const { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour } = await import('./jour.js');
+  const jouerPartie = (choix) => {
+    let e = nouvellePartieDuJour('Moi', '2026-12-08');
+    for (let i = 0; i < 6000 && e.phase !== 'fini'; i++) {
+      if (e.phase === 'lancer') e = lancerDuJour(e);
+      else { const c = e.tour === 1 ? coupOrdiDuJour(e) : choix(coupsPossibles(e)); e = jouer(e, c.pion, !!c.groupe, c.ival); }
+    }
+    return e;
+  };
+  const a = jouerPartie((cs) => cs[0]);
+  const b = jouerPartie((cs) => cs[0]);
+  assert.deepEqual(a.histo, b.histo); // mêmes choix → exactement la même partie
+  const r = resultatDuJour(a);
+  assert.equal(r.lancers, a.lancersJour[0]);
+  assert.ok(r.lancers > 0);
+  // Le 1er lancer est le même pour tout le monde ce jour-là, différent un autre jour
+  const l1 = (jour) => lancerDuJour(nouvellePartieDuJour('X', jour)).dernierLancer.detail.join();
+  assert.equal(l1('2026-12-08'), l1('2026-12-08'));
+  assert.ok(['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12'].some((j) => l1(j) !== l1('2026-12-08')));
+  const c = trierJour([{ pseudo: 'A', gagne: false, lancers: 50 }, { pseudo: 'B', gagne: true, lancers: 60 }, { pseudo: 'C', gagne: true, lancers: 40 }]);
+  assert.deepEqual(c.map((x) => `${x.rang}${x.pseudo}`), ['1C', '2B', '3A']);
+});

@@ -32,6 +32,24 @@ export const PLUS = {
     '1, 5, 6 और 2 + 2 पर फिर फेंकें, फिर सारे अंक मनचाहे क्रम में चलें; Kaapal आने पर सारे रखे गए अंक चले जाते हैं',
     '1, 5, 6 සහ 2 + 2 වැටුණු විට නැවත දමා, පසුව සියලු අගයන් කැමති පිළිවෙළට ක්‍රීඩා කරන්න; Kaapal වැටුණොත් සියල්ල නැති වේ',
   ],
+  // ------------------------------------------------------------- partie du jour
+  jrTitre: ['📅 Partie du jour', '📅 Game of the day', '📅 இன்றைய ஆட்டம்', '📅 आज का खेल', '📅 අද දවසේ ක්‍රීඩාව'],
+  jrAide: [
+    'Contre l’ordinateur, avec les mêmes dés pour tout le monde aujourd’hui. Gagne avec le moins de lancers possible ! Seul le premier essai compte.',
+    'Against the computer, with the same dice for everyone today. Win with as few throws as possible! Only the first attempt counts.',
+    'கணினிக்கு எதிராக, இன்று எல்லோருக்கும் ஒரே கட்டைகள். மிகக் குறைந்த வீச்சுகளில் வெல்லுங்கள்! முதல் முயற்சி மட்டுமே கணக்கில்.',
+    'कंप्यूटर के ख़िलाफ़, आज सबके लिए एक जैसे पासे। सबसे कम फेंकों में जीतें! सिर्फ़ पहला प्रयास गिना जाता है।',
+    'පරිගණකයට එරෙහිව, අද සැමට එකම දාදු. අඩුම දැමීම් ගණනකින් ජය ගන්න! පළමු උත්සාහය පමණක් ගණන් ගැනේ.',
+  ],
+  jrJouer: ['Jouer la partie du jour', 'Play the game of the day', 'இன்றைய ஆட்டத்தை ஆடு', 'आज का खेल खेलें', 'අද ක්‍රීඩාව කරන්න'],
+  jrRejouer: ['S’entraîner (même partie)', 'Practise (same game)', 'பயிற்சி (அதே ஆட்டம்)', 'अभ्यास करें (वही खेल)', 'පුහුණු වන්න (එම ක්‍රීඩාව)'],
+  jrPasJouee: ['Pas encore jouée aujourd’hui.', 'Not played yet today.', 'இன்று இன்னும் ஆடவில்லை.', 'आज अभी नहीं खेला।', 'අද තවම ක්‍රීඩා කර නැත.'],
+  jrEnCours: ['Commencée (le résultat comptera à la fin de ta première partie).', 'Started (the result counts when your first game ends).', 'தொடங்கியது (முதல் ஆட்டம் முடிந்ததும் முடிவு கணக்கில்).', 'शुरू हो गया (पहला खेल ख़त्म होने पर नतीजा गिना जाएगा)।', 'ආරම්භ විය (පළමු ක්‍රීඩාව අවසන් වූ විට ප්‍රතිඵලය ගණන් ගැනේ).'],
+  jrGagne: ['gagnée en {n} lancers', 'won in {n} throws', '{n} வீச்சுகளில் வென்றது', '{n} फेंकों में जीता', 'දැමීම් {n}කින් ජයග්‍රහණය'],
+  jrPerdue: ['perdue ({n} lancers)', 'lost ({n} throws)', 'தோற்றது ({n} வீச்சுகள்)', 'हारे ({n} फेंक)', 'පරාජයයි (දැමීම් {n})'],
+  jrEntrainementCourt: ['entraînement', 'practice', 'பயிற்சி', 'अभ्यास', 'පුහුණුව'],
+  jrClassement: ['Classement du jour entre amis :', 'Today’s ranking among friends:', 'நண்பர்களிடையே இன்றைய தரவரிசை:', 'दोस्तों में आज की रैंकिंग:', 'මිතුරන් අතර අද ශ්‍රේණිගත කිරීම:'],
+
   // ------------------------------------------------------------- problèmes du jour
   pbTitre: ['🧩 Problèmes du jour', '🧩 Daily puzzles', '🧩 இன்றைய புதிர்கள்', '🧩 आज की पहेलियाँ', '🧩 අද දවසේ ප්‍රහේලිකා'],
   pbChargement: ['Préparation des problèmes…', 'Preparing the puzzles…', 'புதிர்கள் தயாராகின்றன…', 'पहेलियाँ तैयार हो रही हैं…', 'ප්‍රහේලිකා සූදානම් කරමින්…'],

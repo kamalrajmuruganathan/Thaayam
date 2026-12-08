@@ -685,3 +685,49 @@ begin
     alter publication supabase_realtime add table public.thaayam_messages;
   end if;
 end $$;
+
+-- ---------------------------------------------------------------------
+-- Partie du jour : même dés pour tous ; résultat du premier essai de chaque joueur, classement entre amis.
+-- ---------------------------------------------------------------------
+create table if not exists public.thaayam_jour (
+  joueur  uuid not null references public.thaayam_joueurs(id) on delete cascade,
+  jour    date not null,
+  gagne   boolean not null,
+  lancers integer not null check (lancers between 1 and 5000),
+  cree_le timestamptz not null default now(),
+  primary key (joueur, jour)
+);
+alter table public.thaayam_jour enable row level security;
+revoke all on public.thaayam_jour from anon, authenticated;
+
+create or replace function public.thaayam_noter_jour(p_joueur uuid, p_secret uuid, p_jour date, p_gagne boolean, p_lancers integer)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  -- Le jour du joueur peut différer d'un jour de celui du serveur (fuseaux horaires)
+  if p_jour is null or p_jour not between current_date - 1 and current_date + 1 then raise exception 'Jour invalide'; end if;
+  if p_lancers is null or p_lancers not between 1 and 5000 then raise exception 'Résultat invalide'; end if;
+  insert into thaayam_jour (joueur, jour, gagne, lancers) values (p_joueur, p_jour, coalesce(p_gagne, false), p_lancers)
+    on conflict do nothing; -- seul le premier essai compte
+end $$;
+
+create or replace function public.thaayam_jour_classement(p_joueur uuid, p_secret uuid, p_jour date)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('pseudo', j.pseudo, 'moi', j.id = p_joueur, 'gagne', r.gagne, 'lancers', r.lancers))
+      from thaayam_jour r join thaayam_joueurs j on j.id = r.joueur
+     where r.jour = p_jour
+       and (r.joueur = p_joueur or r.joueur in (select ami from thaayam_amis where joueur = p_joueur))
+  ), '[]'::jsonb);
+end $$;
+
+revoke all on function public.thaayam_noter_jour(uuid, uuid, date, boolean, integer) from public;
+revoke all on function public.thaayam_jour_classement(uuid, uuid, date) from public;
+grant execute on function public.thaayam_noter_jour(uuid, uuid, date, boolean, integer) to anon, authenticated;
+grant execute on function public.thaayam_jour_classement(uuid, uuid, date) to anon, authenticated;

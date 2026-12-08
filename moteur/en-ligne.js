@@ -68,6 +68,21 @@ export function creerEnLigne(client, stockage) {
       return { profil: p, ...r };
     },
 
+    /** Partie du jour : enregistre le résultat du premier essai (rien sans profil). */
+    async noterJour(jour, gagne, lancers) {
+      const p = await lireProfil();
+      if (!p) return false;
+      await rpc(client, 'thaayam_noter_jour', { p_joueur: p.id, p_secret: p.secret, p_jour: jour, p_gagne: gagne, p_lancers: lancers });
+      return true;
+    },
+
+    /** Partie du jour : résultats de moi et de mes amis ([{ pseudo, moi, gagne, lancers }]) ; [] sans profil. */
+    async classementJour(jour) {
+      const p = await lireProfil();
+      if (!p) return [];
+      return (await rpc(client, 'thaayam_jour_classement', { p_joueur: p.id, p_secret: p.secret, p_jour: jour })) || [];
+    },
+
     async ajouterAmi(codeAmi) {
       const p = await lireProfil();
       if (!p) throw new Error('Profil inconnu');

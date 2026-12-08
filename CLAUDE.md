@@ -26,6 +26,9 @@
   avec `rngGraine(date#k)`, coup nettement meilleur d'au moins `ECART_MIN` ; `verifierProbleme` via `analyserCoup`),
   `noterProbleme` dans progression.js (1er essai seulement, +30 XP, série de jours). Site : `session.mode === 'probleme'`
   (écran de jeu réutilisé, encadré `#probleme`) ; appli : `app/src/ecrans/Problemes.js` (Jeu avec `enTete`, `suggestion`, `bloque`).
+- Partie du jour : `moteur/jour.js` (contre l'ordinateur normal ; n-ième lancer de chaque joueur = graine « jour|place|n »,
+  coups de l'ordinateur à graine fixe ; `etat.partieDuJour`, `etat.lancersJour`, `etat.entrainement` dès le 2e essai du jour ;
+  stockage `thaayam:jour`) ; table `thaayam_jour` + RPC `thaayam_noter_jour` / `thaayam_jour_classement` (moi + amis).
 - Partie guidée : `moteur/guide.js` (`conseilGuide`, `lancerGuide`). Classement : `moteur/classement.js`
   (tri par cote en ligne si le serveur la donne, puis victoires).
 - Progression (toutes les parties, sur l'appareil) : `moteur/progression.js` (`noterPartie`, `noterAnalyse`, XP et niveaux
