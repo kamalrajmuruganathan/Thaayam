@@ -582,3 +582,10 @@ button.raccrocher { background: #c62828 !important; color: #fff !important; bord
 /* Problèmes du jour */
 .guide.pb-bon { border-color: #2ecc71; }
 .guide.pb-rate { border-color: #e67e22; }
+
+/* Styles de pions à débloquer */
+.style-pion { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 12px;
+  border: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); background: transparent; color: inherit; }
+.style-pion .icone { font-size: 1.8rem; }
+.style-pion.choisi { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.style-pion.verrouille { opacity: 0.45; }

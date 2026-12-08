@@ -4,12 +4,12 @@
  *    d'abord (pour avoir la dernière version), et on se sert de la copie quand il n'y a pas d'internet.
  * 2. Notifications « C'est ton tour » et invitations, même quand le jeu est fermé.
  */
-const CACHE = 'thaayam-v17';
+const CACHE = 'thaayam-v18';
 const FICHIERS = [
   './', 'index.html', 'regles.html', 'app.js', 'appel.js', 'regles.js', 'sons.js', 'config.js', 'style.css',
   'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png',
   'moteur/analyse.js', 'moteur/classement.js', 'moteur/progression.js', 'moteur/en-ligne.js', 'moteur/guide.js', 'moteur/i18n-plus.js', 'moteur/i18n.js', 'moteur/jour.js', 'moteur/problemes.js',
-  'moteur/ia.js', 'moteur/partie.js', 'moteur/plateau.js', 'moteur/regles.js', 'moteur/stats.js',
+  'moteur/ia.js', 'moteur/partie.js', 'moteur/plateau.js', 'moteur/regles.js', 'moteur/stats.js', 'moteur/styles.js',
   'moteur/textes-regles.js', 'moteur/themes.js',
 ];
 // Polices et module Supabase : servis depuis la copie s'ils sont déjà là

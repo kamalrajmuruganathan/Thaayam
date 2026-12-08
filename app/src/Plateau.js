@@ -1,11 +1,20 @@
-import React, { useMemo } from 'react';
+import React, { useContext, useMemo } from 'react';
 import { View } from 'react-native';
-import Svg, { Rect, Path, Circle, G, Ellipse, Line, Polyline, Defs, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Rect, Path, Circle, G, Ellipse, Line, Polyline, Polygon, Defs, RadialGradient, Stop, Text as SvgText } from 'react-native-svg';
 import { geometrie, pionsParCase, pionsAuCentre, zoneCase, arcsCroix, angleVue } from '../../moteur/partie.js';
 import { cle } from '../../moteur/plateau.js';
 import { themePlateau } from '../../moteur/themes.js';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from './ui';
+import { StylePionContexte } from './stylePion';
+import { decorPion } from '../../moteur/styles.js';
+
+/** Décor du style de pion choisi (étoile, couronne…), dessiné par-dessus le disque. */
+function decorStyle(style, cx, cy, r, cle0) {
+  return decorPion(style, cx, cy, r).map((f, i) => (f.type === 'circle'
+    ? <Circle key={`${cle0}-d${i}`} cx={f.cx} cy={f.cy} r={f.r} fill={f.fill} stroke={f.stroke} strokeWidth={f.largeur} />
+    : <Polygon key={`${cle0}-d${i}`} points={f.points} fill={f.fill} stroke={f.stroke} strokeWidth={f.largeur} strokeLinejoin="round" />));
+}
 
 const S = 100;
 
@@ -97,6 +106,9 @@ export function Plateau({ etat, coups, surPion, largeur, trajetDe = null, enMouv
 
   const pions = [];
   // Plateau en croix : pions à la maison et pions arrivés dessinés dans le centre
+  // Pions de cet appareil : ma place en ligne (vue), sinon les joueurs humains
+  const style = useContext(StylePionContexte);
+  const mesPions = new Set(vue !== null && vue !== undefined ? [vue] : etat.joueurs.map((j, i) => (j.ordi ? -1 : i)).filter((i) => i >= 0));
   const auCentre = pionsAuCentre(g, etat, S);
   const cleCentre = cle(g.chemins[0][g.arrivee]);
   const entree = coups.find((c) => c.depuis === -1 && !c.groupe);
@@ -109,6 +121,7 @@ export function Plateau({ etat, coups, surPion, largeur, trajetDe = null, enMouv
         <Circle cx={p.cx} cy={p.cy} r={p.r} fill={etat.joueurs[p.joueur].couleur}
           stroke={jouable ? T.jouable : T.pionTrait} strokeWidth={jouable ? 5 : 2.5} />
         <Circle cx={p.cx - p.r * 0.3} cy={p.cy - p.r * 0.3} r={p.r * 0.3} fill="#ffffff" opacity={0.35} />
+        {mesPions.has(p.joueur) ? decorStyle(style, p.cx, p.cy, p.r, `m${p.joueur}-${p.pion}`) : null}
       </G>
     );
   });
@@ -131,6 +144,7 @@ export function Plateau({ etat, coups, surPion, largeur, trajetDe = null, enMouv
           <Circle cx={cx} cy={bouge ? cy - 6 : cy} r={r} fill={etat.joueurs[p.joueur].couleur}
             stroke={jouable ? T.jouable : T.pionTrait} strokeWidth={jouable ? 6 : 3} />
           <Circle cx={cx - r * 0.3} cy={(bouge ? cy - 6 : cy) - r * 0.3} r={r * 0.3} fill="#ffffff" opacity={0.35} />
+          {mesPions.has(p.joueur) ? decorStyle(style, cx, bouge ? cy - 6 : cy, r, `p${p.joueur}-${p.pion}`) : null}
         </G>
       );
     });

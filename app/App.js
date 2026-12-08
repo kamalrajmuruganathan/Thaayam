@@ -24,6 +24,8 @@ import { noterFin, resumeStats, normaliserStats, statsVides } from '../moteur/st
 import { noterPartie, normaliserProgression } from '../moteur/progression.js';
 import Progression, { ResumeProgression, GainPartie } from './src/ecrans/Progression';
 import Problemes from './src/ecrans/Problemes';
+import { StylePionContexte } from './src/stylePion';
+import { styleValide } from '../moteur/styles.js';
 import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour, jourDe } from '../moteur/jour.js';
 
 export default function App() {
@@ -168,6 +170,10 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
     return e;
   };
   const [gain, setGain] = useState(null);
+  // Style des pions (débloqué avec la progression)
+  const [stylePionChoisi, setStylePionChoisi] = useState('spClassique');
+  useEffect(() => { stockage.lire('thaayam:stylePion').then((x) => x && setStylePionChoisi(x)).catch(() => {}); }, []);
+  const choisirStylePion = (x) => { setStylePionChoisi(x); stockage.ecrire('thaayam:stylePion', x).catch(() => {}); };
 
   // Compte chaque partie terminée une seule fois
   const statsNoteesRef = useRef(null);
@@ -454,7 +460,8 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   if (ecran === 'problemes') {
     contenu = <Problemes surRetour={() => setEcran('accueil')} surReglesJeu={voirReglesJeu} />;
   } else if (ecran === 'progression') {
-    contenu = <Progression progression={progression} surRetour={() => setEcran('accueil')} />;
+    contenu = <Progression progression={progression} surRetour={() => setEcran('accueil')}
+      stylePion={styleValide(stylePionChoisi, progression)} surChoisirStyle={choisirStylePion} />;
   } else if (ecran === 'revoir' && aRevoir) {
     contenu = <Revoir etatFinal={aRevoir} surRetour={() => setEcran(retourRevoir === 'jeu' && sessionRef.current ? 'jeu' : 'accueil')} />;
   } else if (ecran === 'regles') {
@@ -619,7 +626,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
       <Ambiance />
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14, width: '100%', maxWidth: 640, alignSelf: 'center' }}
         keyboardShouldPersistTaps="handled">
-        {contenu}
+        <StylePionContexte.Provider value={styleValide(stylePionChoisi, progression)}>{contenu}</StylePionContexte.Provider>
       </ScrollView>
       <CoucheEmojis volants={volants} retirer={(id) => setVolants((l) => l.filter((e) => e.id !== id))} />
     </SafeAreaView>

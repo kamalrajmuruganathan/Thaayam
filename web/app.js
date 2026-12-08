@@ -7,6 +7,7 @@ import { cle } from './moteur/plateau.js';
 import { choisirCoup } from './moteur/ia.js';
 import { analyserCoup, resumerAnalyse } from './moteur/analyse.js';
 import { problemesDuJour, verifierProbleme, jourDe } from './moteur/problemes.js';
+import { stylesPions, styleValide, decorPion } from './moteur/styles.js';
 import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour } from './moteur/jour.js';
 import { sons, sonActif, basculerSon, vibrationsActives, basculerVibrations, vibrer } from './sons.js';
 import { creerAppel, appelsPossibles } from './appel.js';
@@ -241,6 +242,38 @@ $('btn-jour').addEventListener('click', () => {
   dessinerJeu();
 });
 
+// ---------------------------------------------------------------- style des pions (à débloquer)
+let stylePion = (() => { try { return localStorage.getItem('thaayam:stylePion') || 'spClassique'; } catch { return 'spClassique'; } })();
+/** Places des joueurs de cet appareil (en ligne : ma place ; sinon les joueurs humains). */
+function joueursDeCetAppareil(etat) {
+  if (!session || !etat) return new Set();
+  if (session.mode === 'ligne') return new Set([session.place]);
+  return new Set(etat.joueurs.map((j, i) => (j.ordi ? -1 : i)).filter((i) => i >= 0));
+}
+function decorer(grp, cx, cy, r, style) {
+  decorPion(style, cx, cy, r).forEach((f) => {
+    if (f.type === 'circle') svg('circle', { cx: f.cx, cy: f.cy, r: f.r, fill: f.fill, stroke: f.stroke, 'stroke-width': f.largeur }, grp);
+    else svg('polygon', { points: f.points, fill: f.fill, stroke: f.stroke, 'stroke-width': f.largeur, 'stroke-linejoin': 'round' }, grp);
+  });
+}
+function dessinerStyles() {
+  const p = lireProgression();
+  const choisi = styleValide(stylePion, p);
+  $('prog-styles').replaceChildren(...stylesPions(p).map((x) => {
+    const b = el('button', { type: 'button', class: `style-pion${x.cle === choisi ? ' choisi' : ''}${x.debloque ? '' : ' verrouille'}` },
+      el('span', { class: 'icone' }, x.debloque ? x.icone : '🔒'), el('span', { class: 'petit' }, t(x.cle)),
+      el('span', { class: 'attenue petit' }, x.debloque ? (x.cle === choisi ? t('spChoisi') : t('spChoisir'))
+        : x.trophees ? t('spTrophees', { n: x.trophees }) : t('spNiveau', { n: x.niveau })));
+    b.disabled = !x.debloque;
+    b.addEventListener('click', () => {
+      stylePion = x.cle;
+      try { localStorage.setItem('thaayam:stylePion', x.cle); } catch { /* navigation privée */ }
+      dessinerStyles();
+    });
+    return b;
+  }));
+}
+
 // ---------------------------------------------------------------- progression (XP, niveaux, cote, trophées, défis)
 function lireProgression() {
   try { return normaliserProgression(JSON.parse(memoire.lire('thaayam:progression') || 'null')); } catch { return normaliserProgression(null); }
@@ -317,7 +350,7 @@ function dessinerProgression() {
   $('prog-trophees').replaceChildren(...TROPHEES.map((x) => el('div', { class: `trophee${p.trophees[x.cle] ? '' : ' verrouille'}`, title: t(x.cle) },
     el('span', { class: 'icone' }, p.trophees[x.cle] ? x.icone : '🔒'), el('span', { class: 'petit' }, t(x.cle)))));
 }
-$('btn-progression').addEventListener('click', () => { aller('progression'); dessinerProgression(); });
+$('btn-progression').addEventListener('click', () => { aller('progression'); dessinerProgression(); dessinerStyles(); });
 $('btn-progression-retour').addEventListener('click', () => { aller('accueil'); afficherAccueil(); });
 
 /** Parties en ligne de cet appareil, pour les reprendre en un clic. */
@@ -1864,7 +1897,9 @@ function dessinerPlateau(etat, g, coups, plateau = $('plateau'), avecTrajet = vo
       'stroke-width': 5, 'stroke-dasharray': '10 8' }, plateau);
   });
 
-  // Pions
+  // Pions (les miens portent le style choisi dans « Ma progression »)
+  const mesPions = joueursDeCetAppareil(etat);
+  const monStyle = mesPions.size ? styleValide(stylePion, lireProgression()) : 'spClassique';
   const jouables = new Set(coups.filter((c) => c.depuis >= 0).map((c) => `${etat.tour}:${c.pion}`));
   // Plateau en croix : pions à la maison et pions arrivés dessinés dans le centre
   const auCentre = pionsAuCentre(g, etat, S);
@@ -1877,6 +1912,7 @@ function dessinerPlateau(etat, g, coups, plateau = $('plateau'), avecTrajet = vo
     if (jouable) svg('circle', { cx: p.cx, cy: p.cy, r: p.r + 12, fill: T.jouable, opacity: 0.28 }, grp);
     if (p.arrive) svg('circle', { cx: p.cx, cy: p.cy, r: p.r + 6, fill: T.arrive, stroke: T.arriveTrait, 'stroke-width': 2, ...avecLueur }, grp);
     svg('circle', { cx: p.cx, cy: p.cy, r: p.r, fill: j.couleur, stroke: jouable ? T.jouable : T.pionTrait, 'stroke-width': jouable ? 5 : 2.5, ...avecLueur }, grp);
+    if (racine.id === 'plateau' && mesPions.has(p.joueur)) decorer(grp, p.cx, p.cy, p.r, monStyle);
     svg('circle', { cx: p.cx - p.r * 0.3, cy: p.cy - p.r * 0.3, r: p.r * 0.3, fill: T.pionReflet, opacity: 0.35 }, grp);
     if (jouable) {
       const cible = svg('circle', { cx: p.cx, cy: p.cy, r: Math.max(p.r, 40), fill: 'transparent' }, grp);
@@ -1901,6 +1937,7 @@ function dessinerPlateau(etat, g, coups, plateau = $('plateau'), avecTrajet = vo
       const grp = svg('g', { class: jouable ? 'pion-jouable' : bouge ? 'pion-bouge' : '' }, plateau);
       if (jouable) svg('circle', { cx, cy, r: rayon + 12, fill: T.jouable, opacity: 0.28 }, grp);
       svg('circle', { cx, cy, r: rayon, fill: j.couleur, stroke: jouable ? T.jouable : T.pionTrait, 'stroke-width': jouable ? 6 : 3, ...avecLueur }, grp);
+      if (racine.id === 'plateau' && mesPions.has(p.joueur)) decorer(grp, cx, cy, rayon, monStyle);
       svg('circle', { cx: cx - rayon * 0.3, cy: cy - rayon * 0.3, r: rayon * 0.3, fill: T.pionReflet, opacity: 0.35 }, grp);
       if (jouable) {
         // zone de toucher plus large que le pion

@@ -799,3 +799,19 @@ test('partie du jour : mêmes dés pour tous, ordinateur reproductible, score et
   const c = trierJour([{ pseudo: 'A', gagne: false, lancers: 50 }, { pseudo: 'B', gagne: true, lancers: 60 }, { pseudo: 'C', gagne: true, lancers: 40 }]);
   assert.deepEqual(c.map((x) => `${x.rang}${x.pseudo}`), ['1C', '2B', '3A']);
 });
+
+test('styles de pions : débloqués par niveau ou trophées, décor dessinable', async () => {
+  const { stylesPions, styleValide, decorPion, STYLES_PIONS } = await import('./styles.js');
+  const debutant = stylesPions(null);
+  assert.deepEqual(debutant.filter((s) => s.debloque).map((s) => s.cle), ['spClassique']);
+  const p = { xp: 2600, trophees: {} }; // niveau 9
+  assert.deepEqual(stylesPions(p).filter((s) => s.debloque).map((s) => s.cle), ['spClassique', 'spGemme', 'spAnneau', 'spEtoile']);
+  assert.equal(styleValide('spCouronne', p), 'spClassique'); // pas encore débloqué
+  assert.equal(styleValide('spEtoile', p), 'spEtoile');
+  for (const s of STYLES_PIONS) {
+    for (const f of decorPion(s.cle, 50, 50, 20)) {
+      if (f.type === 'polygon') assert.ok(f.points.split(' ').every((pt) => pt.split(',').every((v) => Number.isFinite(Number(v)))));
+      else assert.ok(f.r > 0 && f.r < 20);
+    }
+  }
+});

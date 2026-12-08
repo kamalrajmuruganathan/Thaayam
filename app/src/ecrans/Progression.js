@@ -3,6 +3,8 @@ import { View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgTexte } from 'react-native-svg';
 import { Bouton, Carte, Texte, useCouleurs, useT } from '../ui';
 import { niveauDe, rangDe, etatDefis, TROPHEES } from '../../../moteur/progression.js';
+import { stylesPions } from '../../../moteur/styles.js';
+import { Pressable } from 'react-native';
 
 /** Barre de progression (XP, défis). */
 function Barre({ part, couleur }) {
@@ -60,7 +62,7 @@ function Courbe({ historique, largeur }) {
 }
 
 /** Écran « Ma progression » : niveau, cote, courbe, défis de la semaine, trophées. */
-export default function Progression({ progression: p, surRetour }) {
+export default function Progression({ progression: p, surRetour, stylePion = 'spClassique', surChoisirStyle = () => {} }) {
   const c = useCouleurs();
   const t = useT();
   const { width } = useWindowDimensions();
@@ -86,6 +88,25 @@ export default function Progression({ progression: p, surRetour }) {
             <Barre part={d.valeur / d.but} couleur={d.fait ? '#2ecc71' : undefined} />
           </View>
         ))}
+      </Carte>
+      <Carte titre={t('spTitre')}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {stylesPions(p).map((x) => {
+            const choisi = x.cle === stylePion;
+            return (
+              <Pressable key={x.cle} disabled={!x.debloque} onPress={() => surChoisirStyle(x.cle)} accessibilityRole="button"
+                accessibilityState={{ selected: choisi, disabled: !x.debloque }}
+                style={{ width: 96, alignItems: 'center', gap: 4, padding: 8, borderRadius: 12, borderWidth: 2,
+                  borderColor: choisi ? c.accent : `${c.accent}59`, backgroundColor: choisi ? `${c.accent}2e` : 'transparent', opacity: x.debloque ? 1 : 0.45 }}>
+                <Texte style={{ fontSize: 26 }}>{x.debloque ? x.icone : '🔒'}</Texte>
+                <Texte style={{ fontSize: 12, textAlign: 'center' }}>{t(x.cle)}</Texte>
+                <Texte attenue style={{ fontSize: 11, textAlign: 'center' }}>
+                  {x.debloque ? (choisi ? t('spChoisi') : t('spChoisir')) : x.trophees ? t('spTrophees', { n: x.trophees }) : t('spNiveau', { n: x.niveau })}
+                </Texte>
+              </Pressable>
+            );
+          })}
+        </View>
       </Carte>
       <Carte titre={t('progTrophees', { n: obtenus, t: TROPHEES.length })}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
