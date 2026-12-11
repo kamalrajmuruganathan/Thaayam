@@ -16,6 +16,7 @@ const FICHIERS = {
   arrivee: require('../assets/sons/arrivee.wav'),
   victoire: require('../assets/sons/victoire.wav'),
   tour: require('../assets/sons/tour.wav'),
+  kaapal: require('../assets/sons/kaapal.wav'),
 };
 
 const reglages = { son: true, vibr: true };
@@ -54,6 +55,7 @@ export const sons = {
   arrivee() { jouer('arrivee'); vibrer('succes'); },
   victoire() { jouer('victoire'); vibrer('succes'); },
   tour() { jouer('tour'); vibrer('alerte'); },
+  kaapal() { jouer('kaapal'); vibrer('fort'); },
 };
 
 export const sonActif = () => reglages.son;

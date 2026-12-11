@@ -2,7 +2,7 @@ import {
   REGLES_PAR_DEFAUT, PRESETS_DES, TAILLES, COULEURS,
   copieRegles, normaliserRegles, valeursPossibles, lireListe, resumeRegles, nomLancer, avecReglesFixes,
 } from './moteur/regles.js';
-import { nouvellePartie, lancer, jouer, coupsPossibles, geometrie, partenaire, pionsParCase, pionsAuCentre, zoneCase, etapesCoup, arcsCroix, revoirPartie, angleVue } from './moteur/partie.js';
+import { nouvellePartie, lancer, jouer, coupsPossibles, geometrie, partenaire, aGagne, pionsParCase, pionsAuCentre, zoneCase, etapesCoup, arcsCroix, revoirPartie, angleVue } from './moteur/partie.js';
 import { cle } from './moteur/plateau.js';
 import { choisirCoup } from './moteur/ia.js';
 import { analyserCoup, resumerAnalyse } from './moteur/analyse.js';
@@ -1533,6 +1533,13 @@ async function montrer(ancien, nouveau) {
     if (nouveauLancer && !coupJoue) {
       sons.des();
       await roulerDes(nouveau);
+      const l = nouveau.dernierLancer;
+      if (session === s0 && (nomLancer(nouveau.regles, l) === 'Kaapal' || l.valeur <= 0)) {
+        sons.kaapal();
+        $('des').classList.remove('secoue');
+        void $('des').offsetWidth; // relance l'animation
+        $('des').classList.add('secoue');
+      }
     }
     if (coupJoue && dc.depuis >= 0 && session === s0) {
       // Le pion glisse de case en case (animation fluide, sans redessiner le plateau)
@@ -1542,7 +1549,22 @@ async function montrer(ancien, nouveau) {
       s0.masques = new Set(bouges.map((i) => `${dc.joueur}:${i}`));
       session.etat = vue;
       dessinerJeu();
-      await glisser(g, dc.joueur, [dc.depuis, ...etapesCoup(g, dc.depuis, dc.vers)], ancien.joueurs[dc.joueur].couleur, bouges.length);
+      // Pions coupés sur la case d'arrivée : ils repartent au centre en s'envolant
+      const victimes = [];
+      nouveau.joueurs.forEach((j, ij) => {
+        if (ij === dc.joueur) return;
+        const parti = ancien.joueurs[ij].pions.map((p, ip) => (p >= 0 && j.pions[ip] === -1 ? ip : -1)).filter((ip) => ip >= 0);
+        if (parti.length) victimes.push({ joueur: ij, pions: parti, depuis: ancien.joueurs[ij].pions[parti[0]], couleur: ancien.joueurs[ij].couleur });
+      });
+      const disque = await glisser(g, dc.joueur, [dc.depuis, ...etapesCoup(g, dc.depuis, dc.vers)], ancien.joueurs[dc.joueur].couleur, bouges.length, { garder: victimes.length > 0 });
+      if (victimes.length && session === s0) {
+        sons.capture();
+        s0.captureJouee = true;
+        victimes.forEach((v) => v.pions.forEach((ip) => s0.masques.add(`${v.joueur}:${ip}`)));
+        dessinerJeu();
+        await Promise.all(victimes.map((v) => glisser(g, v.joueur, [v.depuis, g.arrivee], v.couleur, v.pions.length, { duree: 520, son: false, envol: true })));
+      }
+      if (disque && disque.remove) disque.remove();
       s0.masques = null;
     }
   } finally {
@@ -1550,12 +1572,18 @@ async function montrer(ancien, nouveau) {
   }
   if (session !== s0) return;
   session.etat = nouveau;
+  const captureJouee = s0.captureJouee;
+  s0.captureJouee = false;
   if (coupJoue) {
     const capturesAvant = ancien.joueurs.reduce((s, j) => s + j.captures, 0);
     const capturesApres = nouveau.joueurs.reduce((s, j) => s + j.captures, 0);
     const k = cle(g.chemins[dc.joueur][dc.vers]);
-    if (nouveau.phase === 'fini') { sons.victoire(); eclat(k, '#ffd54a'); }
-    else if (capturesApres > capturesAvant) { sons.capture(); eclat(k, '#ff4d4d'); }
+    if (nouveau.phase === 'fini') {
+      sons.victoire(); eclat(k, '#ffd54a');
+      // Confettis si un joueur de cet appareil (ou son équipe) a gagné
+      if ([...joueursDeCetAppareil(nouveau)].some((i) => aGagne(nouveau, i))) confettis();
+    }
+    else if (capturesApres > capturesAvant) { if (!captureJouee) sons.capture(); eclat(k, '#ff4d4d'); }
     else if (dc.vers === g.arrivee) { sons.arrivee(); eclat(k, '#ffd54a'); }
     else if (dc.depuis === -1) sons.entree();
     else sons.pas();
@@ -1572,12 +1600,28 @@ async function montrer(ancien, nouveau) {
   }
 }
 
+/** Pluie de confettis sur tout l'écran (≈ 3 secondes), sauf si l'appareil demande moins d'animations. */
+function confettis() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const couche = el('div', { class: 'confettis', 'aria-hidden': 'true' });
+  const couleurs = ['#ffd54a', '#ff4d6d', '#5fd4ff', '#7dff8a', '#c77dff', '#ff9f43'];
+  for (let i = 0; i < 70; i++) {
+    const c = el('i');
+    c.style.cssText = `left:${Math.random() * 100}%;background:${couleurs[i % couleurs.length]};` +
+      `animation-delay:${(Math.random() * 0.8).toFixed(2)}s;animation-duration:${(2 + Math.random() * 1.4).toFixed(2)}s;` +
+      `--d:${Math.round(Math.random() * 160 - 80)}px;--r:${Math.round(Math.random() * 720)}deg`;
+    couche.append(c);
+  }
+  document.body.append(couche);
+  setTimeout(() => couche.remove(), 4000);
+}
+
 /**
  * Fait glisser un pion (ou un groupe) par les cases `positions` de son chemin.
  * Animation confiée au navigateur (carte graphique) : fluide même sur un petit téléphone.
  */
 const PAS_MS = 125;
-function glisser(g, joueur, positions, couleur, nombre) {
+function glisser(g, joueur, positions, couleur, nombre, { garder = false, duree = null, son = true, envol = false } = {}) {
   const racine = $('plateau');
   const couche = racine._glisse; // groupe tourné comme le plateau : sert à convertir les positions
   const conteneur = racine.parentElement;
@@ -1601,10 +1645,18 @@ function glisser(g, joueur, positions, couleur, nombre) {
     `border:${Math.max(1.5, 3 * echelle)}px solid ${T.pionTrait};transform:translate(${pts[0][0]}px,${pts[0][1]}px)`;
   if (nombre > 1) pion.textContent = `×${nombre}`;
   conteneur.append(pion);
-  const sonsPas = pts.slice(1).map((_, i) => setTimeout(() => sons.pas(), PAS_MS * (i + 1)));
-  const fin = () => { sonsPas.forEach(clearTimeout); pion.remove(); };
+  const total = duree || PAS_MS * (pts.length - 1);
+  const sonsPas = son ? pts.slice(1).map((_, i) => setTimeout(() => sons.pas(), PAS_MS * (i + 1))) : [];
+  // garder : le disque reste affiché à l'arrivée (le code appelant l'enlèvera), renvoyé par la promesse
+  const fin = () => { sonsPas.forEach(clearTimeout); if (!garder) pion.remove(); return pion; };
   const images = [];
-  pts.forEach(([x, y], i) => {
+  if (envol) {
+    // Pion coupé : il s'envole en tournoyant vers le centre, en grossissant puis en rapetissant
+    const [[x1, y1], [x2, y2]] = [pts[0], pts[pts.length - 1]];
+    images.push({ transform: `translate(${x1}px,${y1}px) scale(1) rotate(0deg)`, offset: 0 },
+      { transform: `translate(${(x1 + x2) / 2}px,${(y1 + y2) / 2 - 30 * echelle * 4}px) scale(1.5) rotate(200deg)`, offset: 0.5, easing: 'ease-in' },
+      { transform: `translate(${x2}px,${y2}px) scale(0.6) rotate(400deg)`, offset: 1 });
+  } else pts.forEach(([x, y], i) => {
     images.push({ transform: `translate(${x}px,${y}px) scale(1)`, offset: i / (pts.length - 1), easing: 'ease-in-out' });
     if (i < pts.length - 1) {
       const [x2, y2] = pts[i + 1];
@@ -1612,8 +1664,8 @@ function glisser(g, joueur, positions, couleur, nombre) {
     }
   });
   const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (typeof pion.animate !== 'function' || reduit) return pause(reduit ? 0 : PAS_MS * (pts.length - 1)).then(fin);
-  const a = pion.animate(images, { duration: PAS_MS * (pts.length - 1), fill: 'forwards' });
+  if (typeof pion.animate !== 'function' || reduit) return pause(reduit ? 0 : total).then(fin);
+  const a = pion.animate(images, { duration: total, fill: 'forwards' });
   return a.finished.then(fin, fin);
 }
 
@@ -1879,6 +1931,7 @@ function dessinerJeu() {
   $('jeu-consigne').style.color = etat.phase === 'fini' ? '' : actif.couleur;
 
   $('btn-lancer').disabled = !(peut && etat.phase === 'lancer');
+  $('btn-lancer').classList.toggle('a-toi', peut && etat.phase === 'lancer');
   $('btn-lancer').hidden = etat.phase === 'fini' || session.mode === 'probleme';
   $('btn-rejouer').hidden = !(etat.phase === 'fini' && session.mode === 'local');
   if (etat.phase !== 'fini') $('gain-partie').hidden = true;

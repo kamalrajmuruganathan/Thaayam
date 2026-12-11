@@ -77,6 +77,11 @@
   `app/app.config.js` ajoute `google-services.json` s'il existe ; la fonction thaayam-notifier envoie par FCM v1 avec le
   compte de service du secret `FCM_COMPTE_SERVICE` (ou `fcm_compte_service` dans thaayam_config). En attente de Kamal :
   projet Firebase + google-services.json + clé de compte de service.
+- Animations « vivantes » : Kaapal = son grave + forte vibration + dés qui tremblent (site : classe `secoue` sur `#des` ;
+  appli : `secoue` passé à `Jeu`, son `kaapal.wav`) ; pions coupés qui s'envolent vers le centre (site : `glisser(…, { envol: true })` ;
+  appli : prop `envols` de `Plateau`) ; confettis quand un joueur de cet appareil (ou son équipe) gagne (site : `confettis()` ;
+  appli : `src/Confettis.js`, `CoucheConfettis`) ; bouton « Lancer » qui respire quand c'est à toi (site : classe `a-toi` ;
+  appli : `Pulsation` dans Jeu.js). Confettis coupés si l'appareil demande moins de mouvements.
 - Hors ligne et notifications web : `web/sw.js` (liste `FICHIERS` vérifiée par un test : tout nouveau fichier de
   `web/` ou `moteur/` doit y être ajouté). Sons de l'appli : `app/assets/sons/*.wav` + `app/src/sons.js`.
 - Ordinateur : `moteur/ia.js` (`choisirCoup`), niveaux `facile`, `normal`, `fort` (évaluation + un lancer d'avance),

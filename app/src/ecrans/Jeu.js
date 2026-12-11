@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, View, useWindowDimensions } from 'react-native';
 import { Bouton, Carte, Texte, useCouleurs, useTheme, useT, couleursDes, themeLumineux } from '../ui';
 import { lancerGuide, conseilGuide } from '../../../moteur/guide.js';
 import { sonActif, vibrationsActives, basculerSon, basculerVibrations } from '../sons';
@@ -10,13 +10,32 @@ import { nomLancer } from '../../../moteur/regles.js';
 import { REACTIONS } from '../../../moteur/en-ligne.js';
 import { traduireJournal, traduireNom, traduireReaction, resumeReglesTraduit } from '../../../moteur/i18n.js';
 
+/** Le bouton « Lancer » respire doucement quand c'est au joueur de cet appareil de lancer. */
+function Pulsation({ actif, children }) {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!actif) { v.setValue(0); return undefined; }
+    const boucle = Animated.loop(Animated.sequence([
+      Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: true }),
+      Animated.timing(v, { toValue: 0, duration: 700, useNativeDriver: true }),
+    ]));
+    boucle.start();
+    return () => boucle.stop();
+  }, [actif]);
+  return (
+    <Animated.View style={{ flex: 1, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.04] }) }] }}>
+      {children}
+    </Animated.View>
+  );
+}
+
 /**
  * Écran de jeu (local ou en ligne).
  * moi : index du joueur sur cet appareil (null en local : tout le monde joue ici ; -1 : on regarde sans jouer).
  * surAction(nouvelEtat) : applique / envoie le nouvel état.
  */
 export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter, surRejouer, surReglesJeu,
-  bulle, surReaction, surRevanche, revancheExiste, surPartager = null, guide = false, desRoulent = null, enMouvement = null, eclat = null, surRevoir = null, suggestion = null, enTete = null, bloque = false }) {
+  bulle, surReaction, surRevanche, revancheExiste, surPartager = null, guide = false, desRoulent = null, enMouvement = null, eclat = null, envols = null, secoue = 0, surRevoir = null, suggestion = null, enTete = null, bloque = false }) {
   const c = useCouleurs();
   const theme = useTheme();
   const lumineux = themeLumineux(theme);
@@ -88,7 +107,7 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
 
       <View style={{ alignItems: 'center' }}>
         <Plateau etat={etat} coups={coups} largeur={largeur} surPion={jouerPion} conseil={suggestion}
-          enMouvement={enMouvement} eclat={eclat} vue={moi !== null && moi >= 0 ? moi : null}
+          enMouvement={enMouvement} eclat={eclat} envols={envols} vue={moi !== null && moi >= 0 ? moi : null}
           trajetDe={voirTrajet ? (moi !== null ? (moi >= 0 ? moi : etat.tour) : actif.ordi ? Math.max(0, etat.joueurs.findIndex((j) => !j.ordi)) : etat.tour) : null} />
       </View>
 
@@ -101,7 +120,7 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
       ) : null}
 
       <Carte>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', alignItems: 'center', minHeight: 44 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', alignItems: 'center', minHeight: 44, transform: [{ translateX: secoue }] }}>
           {!l ? <Texte attenue>{t('lanceLesDes')}</Texte> : (
             <>
               {!etat.lancer ? <Texte attenue style={{ width: '100%', textAlign: 'center', fontSize: 12 }}>{t('dernierLancer', { nom: N(etat.joueurs[l.joueur].nom) })}</Texte> : null}
@@ -146,8 +165,10 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
         <Texte style={{ textAlign: 'center', fontWeight: '700', color: etat.phase === 'fini' ? c.texte : actif.couleur }}>{consigne}</Texte>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {etat.phase !== 'fini' ? (
-            <Bouton style={{ flex: 1 }} principal titre={t('lancer')} desactive={!(peut && etat.phase === 'lancer')}
-              onPress={() => surAction(etat.partieDuJour ? lancerDuJour(etat) : lancer(etat, Math.random, guide ? lancerGuide(etat) : null))} />
+            <Pulsation actif={!!(peut && etat.phase === 'lancer' && !occupe)}>
+              <Bouton principal titre={t('lancer')} desactive={!(peut && etat.phase === 'lancer')}
+                onPress={() => surAction(etat.partieDuJour ? lancerDuJour(etat) : lancer(etat, Math.random, guide ? lancerGuide(etat) : null))} />
+            </Pulsation>
           ) : null}
           {entree ? <Bouton style={{ flex: 1 }} titre={t('entrerPion')} onPress={() => { setIval(null); surAction(jouer(etat, entree.pion, false, entree.ival)); }} /> : null}
           {groupe ? <Bouton style={{ flex: 1 }} titre={t('entrerGroupe', { n: groupe.groupe.length })} onPress={() => { setIval(null); surAction(jouer(etat, groupe.pion, true, groupe.ival)); }} /> : null}

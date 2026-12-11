@@ -87,6 +87,8 @@ export const sons = {
   },
   arrivee() { [784, 988, 1175].forEach((f, i) => note(f, i * 0.09, 0.25, { volume: 0.14 })); vibrer(80); },
   victoire() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => note(f, i * 0.13, 0.3, { type: 'triangle', volume: 0.16 })); vibrer([100, 60, 100, 60, 250]); },
+  /** Kaapal : deux notes qui descendent (« oh non… »). */
+  kaapal() { note(330, 0, 0.22, { type: 'triangle', volume: 0.13, glisse: 262 }); note(247, 0.2, 0.35, { type: 'triangle', volume: 0.12, glisse: 175 }); vibrer(120); },
   /** C'est à toi : petit carillon à deux notes et une courte vibration. */
   tour() { note(880, 0, 0.16, { volume: 0.12 }); note(1320, 0.12, 0.22, { volume: 0.1 }); vibrer([40, 50, 40]); },
 };

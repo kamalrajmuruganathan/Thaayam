@@ -602,3 +602,12 @@ button.raccrocher { background: #c62828 !important; color: #fff !important; bord
 .chapitre-tete > div { flex: 1; }
 .chapitre-etoiles { color: #f5c542; font-size: 20px; letter-spacing: 2px; white-space: nowrap; }
 .chapitre.verrou { opacity: 0.55; }
+
+/* Joli et vivant : confettis de victoire, bouton « Lancer » qui invite à jouer */
+.confettis { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 50; }
+.confettis i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; opacity: 0.95;
+  animation-name: confetti; animation-timing-function: cubic-bezier(.25,.6,.5,1); animation-fill-mode: forwards; will-change: transform; }
+@keyframes confetti { to { transform: translate(var(--d), 110vh) rotate(var(--r)); opacity: 0.8; } }
+#btn-lancer.a-toi { animation: invite 1.6s ease-in-out infinite; }
+@keyframes invite { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.06); } 90% { transform: scale(0.98); } }
+@media (prefers-reduced-motion: reduce) { #btn-lancer.a-toi { animation: none; } }

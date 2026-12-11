@@ -24,8 +24,9 @@ const CADRES = { cristal: '#aab6c0', nuit: '#ff4fd8', temple: '#d9a520' };
 /**
  * Plateau (croix ou carré) ; `coups` = coups jouables, `surPion(pion)` quand on touche un pion jouable.
  * enMouvement : { joueur, pion } du pion qui avance (dessiné plus gros) ; eclat : { k, couleur } (case qui s'illumine).
+ * envols : [{ joueur, k, t }] pions coupés qui repartent vers le centre (t de 0 à 1).
  */
-export function Plateau({ etat, coups, surPion, largeur, trajetDe = null, enMouvement = null, eclat = null, vue = null, conseil = null }) {
+export function Plateau({ etat, coups, surPion, largeur, trajetDe = null, enMouvement = null, eclat = null, vue = null, conseil = null, envols = null }) {
   const nomTheme = useTheme();
   const T = themePlateau(nomTheme);
   const g = geometrie(etat.regles, etat.joueurs.length);
@@ -159,6 +160,23 @@ export function Plateau({ etat, coups, surPion, largeur, trajetDe = null, enMouv
     </G>
   ) : null;
 
+  // Pions coupés qui s'envolent vers le centre en tournoyant et en rapetissant
+  const milieu = (n * S) / 2;
+  const volants = envols ? envols.map((v, i) => {
+    const z = zone(v.k);
+    const x0 = z.x + z.w / 2; const y0 = z.y + z.w / 2;
+    const cx = x0 + (milieu - x0) * v.t;
+    const cy = y0 + (milieu - y0) * v.t - Math.sin(Math.PI * v.t) * S * 0.8;
+    const r = 34 * (1 - 0.55 * v.t);
+    return (
+      <G key={`v${i}`} opacity={1 - 0.6 * v.t}>
+        <Circle cx={cx} cy={cy} r={r} fill={etat.joueurs[v.joueur].couleur} stroke="#ffffff" strokeWidth={4} />
+        <Line x1={cx - r * Math.cos(v.t * 12)} y1={cy - r * Math.sin(v.t * 12)} x2={cx + r * Math.cos(v.t * 12)} y2={cy + r * Math.sin(v.t * 12)}
+          stroke="#ffffff" strokeWidth={4} opacity={0.6} />
+      </G>
+    );
+  }) : null;
+
   const fin = CADRES[nomTheme] ? (nomTheme === 'temple' ? 5 : 3) : 8;
   const couleurHalo = nomTheme === 'nuit' ? '#ff4fd8' : '#5fd4ff';
   return (
@@ -190,6 +208,7 @@ export function Plateau({ etat, coups, surPion, largeur, trajetDe = null, enMouv
         }) : null}
         {pions}
         {halo}
+        {volants}
         </G>
         {croix ? ecritures(n, T) : null}
       </Svg>

@@ -17,8 +17,9 @@ import Reglages from './src/ecrans/Reglages';
 import Jeu from './src/ecrans/Jeu';
 import ReglesJeu from './src/ecrans/ReglesJeu';
 import { enLigne, stockage } from './src/enLigne';
-import { COULEURS, copieRegles, normaliserRegles, resumeRegles } from '../moteur/regles.js';
-import { nouvellePartie, lancer, jouer, geometrie, etapesCoup } from '../moteur/partie.js';
+import { COULEURS, copieRegles, normaliserRegles, resumeRegles, nomLancer } from '../moteur/regles.js';
+import { nouvellePartie, lancer, jouer, geometrie, etapesCoup, aGagne } from '../moteur/partie.js';
+import { CoucheConfettis } from './src/Confettis';
 import { choisirCoup } from '../moteur/ia.js';
 import { noterFin, resumeStats, normaliserStats, statsVides } from '../moteur/stats.js';
 import { noterPartie, normaliserProgression } from '../moteur/progression.js';
@@ -86,6 +87,9 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   const [desRoulent, setDesRoulent] = useState(null);
   const [enMouvement, setEnMouvement] = useState(null);
   const [eclat, setEclat] = useState(null);
+  const [envols, setEnvols] = useState(null);
+  const [secoue, setSecoue] = useState(0);
+  const [confettis, setConfettis] = useState(0);
   // Revoir une partie : état final de la partie, et écran où revenir
   const [aRevoir, setARevoir] = useState(null);
   const [retourRevoir, setRetourRevoir] = useState('accueil');
@@ -399,6 +403,12 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
           await attendre(ms);
         }
         setDesRoulent(null);
+        const l = nouveau.dernierLancer;
+        if (nomLancer(nouveau.regles, l) === 'Kaapal' || l.valeur <= 0) {
+          // Kaapal : son grave, forte vibration, les dés tremblent
+          sons.kaapal();
+          for (const dx of [-10, 10, -8, 8, -5, 5, -2, 0]) { setSecoue(dx); await attendre(45); }
+        }
       }
       if (coupJoue && dc.depuis >= 0) {
         setEnMouvement({ joueur: dc.joueur, pion: dc.pion });
@@ -426,6 +436,21 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
           setEclat({ k, couleur });
           setTimeout(() => setEclat(null), 650);
         }
+        // Pions coupés : ils s'envolent de leur case jusqu'au centre
+        const victimes = [];
+        ancien.joueurs.forEach((j, ji) => j.pions.forEach((pos, pi) => {
+          if (ji !== dc.joueur && pos >= 0 && nouveau.joueurs[ji].pions[pi] === -1) victimes.push({ joueur: ji, k: cle(g.chemins[ji][pos]) });
+        }));
+        if (victimes.length && sessionRef.current) {
+          setSession((x) => (x ? { ...x, etat: JSON.parse(JSON.stringify(nouveau)) } : x));
+          for (let i = 1; i <= 12; i++) { setEnvols(victimes.map((v) => ({ ...v, t: i / 12 }))); await attendre(40); }
+          setEnvols(null);
+        }
+        // Victoire d'un joueur de cet appareil (ou de son équipe) : pluie de confettis
+        if (nouveau.phase === 'fini' && s0 && !s0.spectateur) {
+          const ici = s0.mode === 'ligne' ? [s0.place] : nouveau.joueurs.map((j, i) => (j.ordi ? -1 : i)).filter((i) => i >= 0);
+          if (ici.some((i) => i >= 0 && aGagne(nouveau, i))) setConfettis(Date.now());
+        }
       }
       // Contre l'ordinateur : petit signal quand c'est de nouveau à un humain
       if (s0 && s0.mode === 'local' && nouveau.phase !== 'fini' && nouveau.tour !== ancien.tour &&
@@ -433,6 +458,8 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
     } finally {
       setDesRoulent(null);
       setEnMouvement(null);
+      setEnvols(null);
+      setSecoue(0);
       animRef.current = false;
       setOccupe(false);
     }
@@ -553,7 +580,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
     contenu = (
       <>
       <Jeu etat={session.etat} moi={session.mode === 'ligne' ? session.place : null} occupe={occupe}
-        guide={!!session.guide} desRoulent={desRoulent} enMouvement={enMouvement} eclat={eclat}
+        guide={!!session.guide} desRoulent={desRoulent} enMouvement={enMouvement} eclat={eclat} envols={envols} secoue={secoue}
         surRevoir={() => revoirPartie(session.etat, 'jeu')}
         message={message} surAction={agir} surQuitter={quitter} surReglesJeu={voirReglesJeu}
         bulle={bulle} surReaction={session.mode === 'ligne' && !session.spectateur ? reagir : null}
@@ -680,6 +707,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
         <StylePionContexte.Provider value={styleValide(stylePionChoisi, progression)}>{contenu}</StylePionContexte.Provider>
       </ScrollView>
       <CoucheEmojis volants={volants} retirer={(id) => setVolants((l) => l.filter((e) => e.id !== id))} />
+      <CoucheConfettis cle={confettis} surFin={() => setConfettis(0)} />
     </SafeAreaView>
   );
 }
