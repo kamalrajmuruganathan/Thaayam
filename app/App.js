@@ -25,6 +25,8 @@ import { noterPartie, normaliserProgression } from '../moteur/progression.js';
 import Progression, { ResumeProgression, GainPartie } from './src/ecrans/Progression';
 import Problemes from './src/ecrans/Problemes';
 import Tournoi, { CarteTournoi } from './src/ecrans/Tournoi';
+import Campagne, { CarteCampagne, lireCampagne } from './src/ecrans/Campagne';
+import { CHAPITRES, nouvellePartieCampagne, noterCampagne, texteEtoiles } from '../moteur/campagne.js';
 import { StylePionContexte } from './src/stylePion';
 import { styleValide } from '../moteur/styles.js';
 import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour, jourDe } from '../moteur/jour.js';
@@ -144,6 +146,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   // Partie du jour : { etat: texte, rejouer: bool, classement: [] } sur l'accueil ; texte du résultat en fin de partie
   const [jourInfo, setJourInfo] = useState(null);
   const [texteJour, setTexteJour] = useState('');
+  const [finCampagne, setFinCampagne] = useState(null); // { lignes, suivant }
   const lireJour = async () => { try { return JSON.parse((await stockage.lire('thaayam:jour')) || 'null') || {}; } catch { return {}; } };
   const texteResultatJour = (r) => (r.gagne ? t('jrGagne', { n: r.lancers }) : t('jrPerdue', { n: r.lancers }));
   useEffect(() => {
@@ -196,6 +199,18 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
       setProgression(r.progression);
       return stockage.ecrire('thaayam:progression', JSON.stringify(r.progression));
     }).catch(() => {});
+    // Mode histoire : étoiles du chapitre, chapitre suivant débloqué
+    setFinCampagne(null);
+    if (e.campagne) {
+      lireCampagne().then((avant) => {
+        const rc = noterCampagne(avant, e);
+        const lignes = [rc.gagne ? t('cpResultat', { etoiles: texteEtoiles(rc.etoiles) }) : t('cpPerdu')];
+        if (rc.debloque) lignes.push(t('cpDebloque', { nom: t(`${rc.debloque}Nom`) }));
+        const suivant = CHAPITRES[CHAPITRES.findIndex((c2) => c2.cle === e.campagne) + 1];
+        setFinCampagne({ lignes, suivant: rc.gagne && suivant ? suivant.cle : null });
+        return stockage.ecrire('thaayam:campagne', JSON.stringify(rc.campagne));
+      }).catch(() => {});
+    }
     // Partie du jour : résultat du premier essai, envoyé au classement entre amis
     const rj = resultatDuJour(e);
     setTexteJour('');
@@ -459,7 +474,15 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   }
 
   let contenu;
-  if (ecran === 'tournoi' && tournoiCode) {
+  function jouerChapitre(cleChapitre) {
+    setMessage('');
+    setFinCampagne(null);
+    setSession({ mode: 'local', etat: nouvellePartieCampagne(cleChapitre, pseudo.trim() || N('Rouge')) });
+    setEcran('jeu');
+  }
+  if (ecran === 'campagne') {
+    contenu = <Campagne surRetour={() => setEcran('accueil')} surJouer={jouerChapitre} />;
+  } else if (ecran === 'tournoi' && tournoiCode) {
     contenu = <Tournoi code={tournoiCode} pseudo={pseudo.trim()} surRetour={() => setEcran('accueil')}
       surJouer={(r) => ouvrirEnLigne(r.code, r.place, r.jeton)} />;
   } else if (ecran === 'problemes') {
@@ -529,10 +552,19 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
         surRejouer={() => (session.etat.partieDuJour ? nouvellePartieJour().then((e) => setSession((s) => ({ ...s, etat: e }))) : setSession((s) => ({
           ...s,
           etat: s.guide ? nouvellePartieGuidee(pseudo.trim())
-            : nouvellePartie(s.etat.regles, s.etat.joueurs.map((j) => ({ nom: j.nom, ordi: j.ordi || false }))),
+            : s.etat.campagne ? nouvellePartieCampagne(s.etat.campagne, s.etat.joueurs[0].nom)
+            : nouvellePartie(s.etat.regles, s.etat.joueurs.map((j) => ({ nom: j.nom, ordi: j.ordi || false, ...(j.style ? { style: j.style } : {}) }))),
         })))} />
       {session.etat.phase === 'fini' ? <GainPartie gain={gain} /> : null}
       {session.etat.phase === 'fini' && texteJour ? <Texte style={{ textAlign: 'center', fontWeight: '700' }}>{texteJour}</Texte> : null}
+      {session.etat.phase === 'fini' && session.etat.campagne && finCampagne ? (
+        <>
+          {finCampagne.lignes.map((l) => <Texte key={l} style={{ textAlign: 'center', fontWeight: '700' }}>{l}</Texte>)}
+          {finCampagne.suivant ? (
+            <Bouton principal titre={`${t('cpSuivant')} : ${t(`${finCampagne.suivant}Nom`)}`} onPress={() => jouerChapitre(finCampagne.suivant)} />
+          ) : null}
+        </>
+      ) : null}
       {session.mode === 'ligne' ? discussion(session) : null}
       </>
     );
@@ -550,6 +582,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
         <Carte titre={t('apparence')}>
           <Choix options={THEMES.map(({ code: c2, icone }) => [c2, `${icone} ${t(c2)}`])} valeur={theme} onChange={choisirTheme} />
         </Carte>
+        <CarteCampagne surOuvrir={() => setEcran('campagne')} />
         <Carte titre={t('jrTitre')}>
           <Texte attenue style={{ fontSize: 13 }}>{t('jrAide')}</Texte>
           {jourInfo ? <Texte style={{ fontWeight: '700' }}>{jourInfo.etat}</Texte> : null}

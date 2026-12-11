@@ -869,3 +869,41 @@ test('équipes 2 contre 2 : pas de capture du partenaire, victoire quand les deu
     assert.ok(gagnants.every((j) => p.joueurs[j].pions.every((x) => x === g.arrivee)));
   }
 });
+
+test('mode histoire : chapitres, étoiles, déblocage', async () => {
+  const { CHAPITRES, nouvellePartieCampagne, etoilesPartie, noterCampagne, estDebloque, etatCampagne, texteEtoiles } = await import('./campagne.js');
+  const { traducteur } = await import('./i18n.js');
+  assert.equal(CHAPITRES.length, 12);
+  for (const l of ['fr', 'en', 'ta', 'hi', 'si']) {
+    const t = traducteur(l);
+    for (const ch of CHAPITRES) for (const s of ['Nom', 'Intro']) assert.ok(t(ch.cle + s) && t(ch.cle + s) !== ch.cle + s, `${l} ${ch.cle}${s}`);
+  }
+  const e = nouvellePartieCampagne('cpJumeaux', 'Kamal');
+  assert.equal(e.joueurs.length, 3);
+  assert.equal(e.regles.nbPions, 3);
+  assert.deepEqual(e.joueurs.map((j) => j.ordi || false), [false, 'normal', 'normal']);
+  assert.equal(nouvellePartieCampagne('cpGuerrier').joueurs[1].style, 'agressif');
+  // Partie gagnée par le joueur, avec 2 coupes et aucun pion adverse arrivé : 3 étoiles
+  const g = geometrie(e.regles, 3);
+  const fin = { ...e, phase: 'fini', gagnant: 0, joueurs: e.joueurs.map((j, i) => ({ ...j, captures: i === 0 ? 2 : 0, pions: i === 0 ? [g.arrivee, g.arrivee, g.arrivee] : [-1, 3, -1] })) };
+  assert.equal(etoilesPartie(fin).etoiles, 3);
+  const un = { ...fin, joueurs: fin.joueurs.map((j, i) => (i === 0 ? { ...j, captures: 0 } : i === 1 ? { ...j, pions: [g.arrivee, -1, -1] } : j)) };
+  assert.equal(etoilesPartie(un).etoiles, 1);
+  assert.equal(etoilesPartie({ ...fin, gagnant: 1, joueurs: fin.joueurs.map((j, i) => (i === 0 ? { ...j, pions: [g.arrivee, -1, -1] } : j)) }).etoiles, 0);
+  // Déblocage dans l'ordre, meilleur score gardé
+  assert.ok(estDebloque({}, 'cpPaati') && !estDebloque({}, 'cpThambi'));
+  const debut = { ...nouvellePartieCampagne('cpPaati'), phase: 'fini', gagnant: 0 };
+  const g2 = geometrie(debut.regles, 2);
+  debut.joueurs = debut.joueurs.map((j, i) => ({ ...j, pions: i === 0 ? [g2.arrivee, g2.arrivee] : [-1, g2.arrivee] }));
+  const r = noterCampagne({}, debut);
+  assert.equal(r.etoiles, 1);
+  assert.equal(r.debloque, 'cpThambi');
+  assert.ok(estDebloque(r.campagne, 'cpThambi'));
+  const r2 = noterCampagne(r.campagne, { ...debut, gagnant: 1, joueurs: debut.joueurs.map((j, i) => (i === 0 ? { ...j, pions: [-1, -1] } : { ...j, pions: [g2.arrivee, g2.arrivee] })) });
+  assert.equal(r2.campagne.etoiles.cpPaati, 1, 'une défaite ne retire pas les étoiles');
+  assert.equal(r2.debloque, null);
+  const vue = etatCampagne(r.campagne);
+  assert.equal(vue.total, 1);
+  assert.equal(vue.max, 36);
+  assert.equal(texteEtoiles(2), '★★☆');
+});

@@ -40,6 +40,10 @@
   `thaayam_mes_tournois` ; `thaayam_jouer` appelle `thaayam_tournoi_fin` (vainqueur qualifié pour le tour suivant) ;
   `tournoiJouerMatch` (en-ligne.js) crée la partie du match ou rejoint celle de l'adversaire. Site : carte
   `carte-tournoi` + `ecran-tournoi` ; appli : `app/src/ecrans/Tournoi.js` (`CarteTournoi`).
+- Mode histoire : `moteur/campagne.js` (`CHAPITRES` : 12 adversaires de facile à expert, noms et styles, nombre de pions ;
+  `nouvellePartieCampagne`, `etoilesPartie` (victoire, ≥ 2 pions coupés, aucun pion adverse arrivé), `noterCampagne`,
+  `estDebloque`, `etatCampagne`) ; `etat.campagne` ; stockage `thaayam:campagne`. Textes `<cle>Nom` / `<cle>Intro`.
+  Site : carte `carte-campagne` + `ecran-campagne` ; appli : `app/src/ecrans/Campagne.js`.
 - Partie guidée : `moteur/guide.js` (`conseilGuide`, `lancerGuide`). Classement : `moteur/classement.js`
   (tri par cote en ligne si le serveur la donne, puis victoires).
 - Progression (toutes les parties, sur l'appareil) : `moteur/progression.js` (`noterPartie`, `noterAnalyse`, XP et niveaux

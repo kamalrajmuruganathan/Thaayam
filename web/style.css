@@ -594,3 +594,11 @@ button.raccrocher { background: #c62828 !important; color: #fff !important; bord
 .match-tournoi { padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, var(--accent) 15%, transparent); }
 .match-tournoi.moi { font-weight: 700; }
 .match-tournoi .gagnant { color: #2ecc71; font-weight: 800; }
+
+/* Mode histoire */
+.chapitre-tete { display: flex; align-items: center; gap: 12px; }
+.chapitre-icone { font-size: 32px; line-height: 1; }
+.chapitre-nom { font-weight: 800; }
+.chapitre-tete > div { flex: 1; }
+.chapitre-etoiles { color: #f5c542; font-size: 20px; letter-spacing: 2px; white-space: nowrap; }
+.chapitre.verrou { opacity: 0.55; }

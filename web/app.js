@@ -9,6 +9,7 @@ import { analyserCoup, resumerAnalyse } from './moteur/analyse.js';
 import { problemesDuJour, verifierProbleme, jourDe } from './moteur/problemes.js';
 import { stylesPions, styleValide, decorPion } from './moteur/styles.js';
 import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour } from './moteur/jour.js';
+import { CHAPITRES, nouvellePartieCampagne, noterCampagne, etatCampagne, texteEtoiles } from './moteur/campagne.js';
 import { sons, sonActif, basculerSon, vibrationsActives, basculerVibrations, vibrer } from './sons.js';
 import { creerAppel, appelsPossibles } from './appel.js';
 import { nouvellePartieGuidee, lancerGuide, conseilGuide } from './moteur/guide.js';
@@ -154,6 +155,7 @@ function afficherAccueil() {
   afficherProgressionAccueil();
   afficherJour();
   afficherMesTournois();
+  afficherCampagneAccueil();
   $('btn-reprendre').hidden = !partieLocaleGardee();
   afficherStats();
   afficherReplays();
@@ -191,6 +193,21 @@ function noterStats(etat) {
   const r = noterPartie(lireProgression(), etat, infos);
   memoire.ecrire('thaayam:progression', JSON.stringify(r.progression));
   montrerGain(r.gain);
+  // Mode histoire : étoiles du chapitre, chapitre suivant débloqué
+  if (etat.campagne) {
+    const rc = noterCampagne(lireCampagne(), etat);
+    memoire.ecrire('thaayam:campagne', JSON.stringify(rc.campagne));
+    const zone = $('gain-partie');
+    zone.append(el('div', { class: 'gain-plus' }, rc.gagne ? t('cpResultat', { etoiles: texteEtoiles(rc.etoiles) }) : t('cpPerdu')));
+    if (rc.debloque) zone.append(el('div', { class: 'gain-plus' }, t('cpDebloque', { nom: t(`${rc.debloque}Nom`) })));
+    const suivant = CHAPITRES[CHAPITRES.findIndex((c) => c.cle === etat.campagne) + 1];
+    if (rc.gagne && suivant) {
+      const b = el('button', { class: 'principal' }, `${t('cpSuivant')} : ${t(`${suivant.cle}Nom`)}`);
+      b.addEventListener('click', () => jouerChapitre(suivant.cle));
+      zone.append(b);
+    }
+    zone.hidden = false;
+  }
   // Partie du jour : résultat du premier essai, envoyé au classement entre amis
   const rj = resultatDuJour(etat);
   if (rj) {
@@ -292,6 +309,39 @@ $('btn-tournoi-jouer').addEventListener('click', async () => {
   } catch (e) { message('message-tournoi-ecran', traduireErreur(e.message, t), true); }
 });
 $('btn-tournoi-retour').addEventListener('click', () => { clearInterval(minuteurTournoi); aller('accueil'); afficherAccueil(); });
+
+// ---------------------------------------------------------------- mode histoire
+function lireCampagne() {
+  try { return JSON.parse(memoire.lire('thaayam:campagne') || 'null') || {}; } catch { return {}; }
+}
+function afficherCampagneAccueil() {
+  const v = etatCampagne(lireCampagne());
+  $('campagne-total').textContent = t('cpTotal', { n: v.total, max: v.max });
+}
+function jouerChapitre(cle) {
+  session = { mode: 'local', etat: nouvellePartieCampagne(cle, pseudo() || traduireNom('Rouge', t)) };
+  aller('jeu');
+  dessinerJeu();
+}
+function afficherCampagne() {
+  const v = etatCampagne(lireCampagne());
+  $('campagne-total-ecran').textContent = t('cpTotal', { n: v.total, max: v.max });
+  $('campagne-liste').replaceChildren(...v.liste.map((ch, i) => {
+    const bouton = el('button', { class: ch.etoiles ? '' : 'principal', disabled: !ch.ouvert }, t('cpJouer'));
+    bouton.addEventListener('click', () => jouerChapitre(ch.cle));
+    return el('div', { class: `carte chapitre${ch.ouvert ? '' : ' verrou'}` },
+      el('div', { class: 'chapitre-tete' },
+        el('span', { class: 'chapitre-icone' }, ch.ouvert ? ch.icone : '🔒'),
+        el('div', {},
+          el('div', { class: 'attenue petit' }, t('cpChapitre', { n: i + 1 })),
+          el('div', { class: 'chapitre-nom' }, t(`${ch.cle}Nom`))),
+        el('span', { class: 'chapitre-etoiles' }, texteEtoiles(ch.etoiles))),
+      el('p', { class: 'petit' }, ch.ouvert ? t(`${ch.cle}Intro`) : t('cpVerrou')),
+      ch.ouvert ? bouton : '');
+  }));
+}
+$('btn-campagne').addEventListener('click', () => { aller('campagne'); afficherCampagne(); });
+$('btn-campagne-retour').addEventListener('click', () => { aller('accueil'); afficherAccueil(); });
 
 // ---------------------------------------------------------------- partie du jour
 function lireJour() {
@@ -1627,7 +1677,8 @@ $('btn-rejouer').addEventListener('click', () => {
   if (!e || session.mode !== 'local') return;
   session.etat = session.guide ? nouvellePartieGuidee(pseudo())
     : e.partieDuJour ? nouvellePartieJour()
-    : nouvellePartie(e.regles, e.joueurs.map((j) => ({ nom: j.nom, ordi: j.ordi || false })));
+    : e.campagne ? nouvellePartieCampagne(e.campagne, e.joueurs[0].nom)
+    : nouvellePartie(e.regles, e.joueurs.map((j) => ({ nom: j.nom, ordi: j.ordi || false, ...(j.style ? { style: j.style } : {}) })));
   session.statsNotees = null;
   dessinerJeu();
 });

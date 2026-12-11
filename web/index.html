@@ -52,6 +52,13 @@
         <button id="btn-progression" data-i18n="progVoir">Voir ma progression</button>
       </div>
 
+      <div id="carte-campagne" class="carte">
+        <h2 data-i18n="cpTitre">📖 Mode histoire</h2>
+        <p class="attenue petit" data-i18n="cpAide"></p>
+        <p id="campagne-total"></p>
+        <button id="btn-campagne" class="principal" data-i18n="cpVoir">Ouvrir le mode histoire</button>
+      </div>
+
       <div id="carte-jour" class="carte">
         <h2 data-i18n="jrTitre">📅 Partie du jour</h2>
         <p class="attenue petit" data-i18n="jrAide"></p>
@@ -246,6 +253,14 @@
     </section>
 
     <!-- Revoir une partie -->
+    <section id="ecran-campagne" class="ecran" hidden>
+      <button id="btn-campagne-retour" class="retour" data-i18n="retour">← Retour</button>
+      <h2 data-i18n="cpTitre">📖 Mode histoire</h2>
+      <p id="campagne-total-ecran"></p>
+      <p class="attenue petit" data-i18n="cpEtoilesAide"></p>
+      <div id="campagne-liste"></div>
+    </section>
+
     <section id="ecran-tournoi" class="ecran" hidden>
       <button id="btn-tournoi-retour" class="retour" data-i18n="retour">← Retour</button>
       <h2 data-i18n="trTitre">🏆 Tournoi entre amis</h2>
