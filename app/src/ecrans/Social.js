@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Alert, Linking, Platform, Share, View } from 'react-native';
 import { Bouton, Carte, Champ, Texte, useCouleurs, useT } from '../ui';
 import { enLigne } from '../enLigne';
 import { traduireErreur } from '../../../moteur/i18n.js';
@@ -21,6 +21,7 @@ export default function Social({ pseudo, surRejoindre, surRegarder = null }) {
   const [occupe, setOccupe] = useState(false);
   const [notifs, setNotifs] = useState(false);
   const [messageNotifs, setMessageNotifs] = useState('');
+  const [supprime, setSupprime] = useState(false);
 
   // On attend que le pseudo ne bouge plus (pas de profil créé avec un pseudo à moitié tapé)
   const [pseudoStable, setPseudoStable] = useState(pseudo);
@@ -42,6 +43,7 @@ export default function Social({ pseudo, surRejoindre, surRegarder = null }) {
       setErreur('');
     } catch (e) {
       setSocial(null);
+      setSupprime(/Données en ligne supprimées/.test(e.message));
       setErreur(/connexion|internet|fetch/i.test(e.message) ? t('amisHorsLigne') : traduireErreur(e.message, t));
     }
   }, [pseudoStable, t]);
@@ -67,6 +69,21 @@ export default function Social({ pseudo, surRejoindre, surRegarder = null }) {
     } finally {
       setOccupe(false);
     }
+  }
+
+  async function supprimer() {
+    const ok = Platform.OS === 'web' ? Promise.resolve(window.confirm(t('supprConfirmer')))
+      : new Promise((r) => Alert.alert(t('supprDonnees'), t('supprConfirmer'), [
+        { text: t('annuler'), style: 'cancel', onPress: () => r(false) },
+        { text: t('supprDonnees'), style: 'destructive', onPress: () => r(true) },
+      ], { cancelable: true, onDismiss: () => r(false) }));
+    if (!(await ok)) return;
+    try { await enLigne.supprimerMesDonnees(); setSocial(null); setErreur(t('supprFait')); setSupprime(true); }
+    catch (e) { setMessage({ texte: traduireErreur(e.message, t), erreur: true }); }
+  }
+  async function recreer() {
+    try { await enLigne.profil(pseudo.trim()); setSupprime(false); charger(); }
+    catch (e) { setErreur(traduireErreur(e.message, t)); }
   }
 
   async function retirer(a) {
@@ -114,6 +131,7 @@ export default function Social({ pseudo, surRejoindre, surRegarder = null }) {
       <Carte titre={t('amisTitre')}>
         {!pseudo ? <Texte attenue>{t('amisPseudo')}</Texte> : null}
         {pseudo && !social ? <Texte attenue>{erreur || '…'}</Texte> : null}
+        {pseudo && !social && supprime ? <Bouton titre={t('supprRecreer')} onPress={recreer} /> : null}
         {social ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -138,6 +156,11 @@ export default function Social({ pseudo, surRejoindre, surRegarder = null }) {
                 <Bouton titre={t('retirerAmi')} onPress={() => retirer(a)} style={{ minHeight: 34, paddingVertical: 4 }} />
               </View>
             ))}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>
+              <Texte attenue style={{ fontSize: 13, textDecorationLine: 'underline' }} onPress={supprimer}>{t('supprDonnees')}</Texte>
+              <Texte attenue style={{ fontSize: 13, textDecorationLine: 'underline' }}
+                onPress={() => Linking.openURL('https://thaayam.kamalraj-28.workers.dev/confidentialite.html').catch(() => {})}>{t('confidentialite')}</Texte>
+            </View>
           </>
         ) : null}
       </Carte>

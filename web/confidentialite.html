@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr" data-skin="cristal">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Thaayam : confidentialité</title>
+  <meta name="description" content="Politique de confidentialité du jeu Thaayam (site et appli Android) : quelles données, pourquoi, combien de temps, comment les supprimer." />
+  <meta name="theme-color" content="#05080c" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .regles-page h2 { margin-top: 0; }
+    .regles-page h1 { font-size: clamp(20px, 7vw, 34px); letter-spacing: 0.08em; overflow-wrap: anywhere; }
+    .regles-page li { margin: 4px 0; }
+    .langues a { margin-right: 12px; }
+  </style>
+</head>
+<body>
+  <main id="racine">
+    <article class="ecran regles-page">
+      <a class="retour" href="./">← Retour au jeu</a>
+      <header class="titre">
+        <div class="tamoul">தாயம்</div>
+        <h1>Confidentialité</h1>
+        <p class="attenue">Site et appli Android Thaayam · mise à jour : 11 décembre 2026</p>
+        <p class="langues"><a href="#fr">Français</a><a href="#en">English</a></p>
+      </header>
+
+      <section class="carte" id="fr">
+        <h2>En bref</h2>
+        <ul>
+          <li>Pas de compte, pas d'adresse e-mail, pas de numéro de téléphone.</li>
+          <li>Pas de publicité, pas de mesure d'audience, aucune donnée vendue ou cédée.</li>
+          <li>Les parties contre l'ordinateur, les statistiques, la progression, le mode histoire et les réglages restent
+            <strong>sur ton appareil</strong>.</li>
+          <li>Le jeu en ligne entre amis utilise un pseudo que tu choisis. Tu peux tout supprimer à tout moment.</li>
+        </ul>
+      </section>
+
+      <section class="carte">
+        <h2>Données envoyées quand tu joues en ligne</h2>
+        <ul>
+          <li><strong>Profil en ligne</strong> : identifiant tiré au hasard, pseudo choisi, code ami, liste d'amis, cote et
+            résultats des parties en ligne, résultat de la partie du jour, tournois.</li>
+          <li><strong>Parties en ligne</strong> : l'état de la partie (pseudos, coups joués) et les messages de la discussion
+            de la partie (les 200 derniers). Une partie est supprimée 1 jour après sa fin, ou après 7 jours sans coup.</li>
+          <li><strong>Parties partagées</strong> (seulement si tu appuies sur « Partager cette partie ») : la partie terminée, lisible par
+            quiconque a le lien, gardée 180 jours.</li>
+          <li><strong>Notifications</strong> (seulement si tu les actives) : l'adresse technique de ton appareil pour les
+            notifications (Web Push, Firebase Cloud Messaging ou Expo).</li>
+          <li><strong>Appels audio / vidéo</strong> (site, seulement si tu acceptes) : le son et l'image vont directement d'un
+            joueur à l'autre, chiffrés ; si la connexion directe est impossible, ils passent par un relais (Metered) qui ne
+            peut pas les lire. Rien n'est enregistré.</li>
+        </ul>
+        <p>Ces données servent uniquement à faire fonctionner le jeu entre amis (parties, classement, invitations).</p>
+      </section>
+
+      <section class="carte">
+        <h2>Où sont les données</h2>
+        <ul>
+          <li>Base de données : Supabase, serveurs en Irlande (Union européenne).</li>
+          <li>Site : Cloudflare. Polices : Google Fonts. Bibliothèque Supabase : jsDelivr. Comme tout site, ces services
+            voient l'adresse IP de l'appareil qui les appelle.</li>
+          <li>Notifications Android : Google Firebase Cloud Messaging ou le service de notifications d'Expo.</li>
+        </ul>
+      </section>
+
+      <section class="carte">
+        <h2>Supprimer tes données</h2>
+        <ol>
+          <li>Ouvre Thaayam (site ou appli), écran d'accueil, carte « Mes amis ».</li>
+          <li>Appuie sur « Supprimer mes données en ligne », puis confirme.</li>
+        </ol>
+        <p>Ton profil en ligne, tes amis, tes résultats, ta partie du jour, tes notifications et tes parties partagées sont
+          supprimés tout de suite. Les tournois que tu as créés passent à un autre participant. Les parties en cours gardent
+          ton pseudo jusqu'à leur suppression automatique (7 jours au plus). Les données de l'appareil (statistiques,
+          progression) disparaissent si tu désinstalles l'appli ou effaces les données du site.</p>
+        <p>Pour toute question, écris à l'adresse e-mail indiquée sur la fiche Google Play de l'appli.</p>
+      </section>
+
+      <section class="carte" id="en">
+        <h2>Privacy (English)</h2>
+        <ul>
+          <li>No account, no e-mail address, no phone number. No ads, no analytics, no data sold or shared.</li>
+          <li>Games against the computer, statistics, progress, story mode and settings stay <strong>on your device</strong>.</li>
+          <li><strong>Playing online with friends</strong> stores: a random identifier, the nickname you choose, your friend
+            code, friends list, online rating and results, daily game result, tournaments; online games (nicknames, moves and
+            the last 200 chat messages), deleted 1 day after the end or after 7 days without a move.</li>
+          <li><strong>Shared games</strong> (only if you tap “Share this game”): the finished game, readable by anyone with the link,
+            kept 180 days. <strong>Notifications</strong> (only if enabled): your device's push address (Web Push, Firebase
+            Cloud Messaging or Expo).</li>
+          <li><strong>Audio / video calls</strong> (website, only if you accept): sent directly between players, encrypted,
+            or through a relay (Metered) that cannot read them. Nothing is recorded.</li>
+          <li>Storage: Supabase (Ireland, EU). Website: Cloudflare; fonts: Google Fonts; library: jsDelivr (they see your IP
+            address, like any website).</li>
+          <li><strong>Delete your data</strong>: home screen → “My friends” card → “Delete my online data” → confirm. Everything
+            listed above is deleted at once (tournaments you created go to another player; ongoing games keep your nickname
+            for 7 days at most).</li>
+          <li>Questions: write to the e-mail address shown on the app's Google Play page.</li>
+        </ul>
+      </section>
+    </article>
+  </main>
+</body>
+</html>

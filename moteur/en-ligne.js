@@ -37,9 +37,12 @@ async function rpc(client, nom, params) {
 }
 
 export function creerEnLigne(client, stockage) {
-  const lireProfil = async () => {
+  const lireBrut = async () => {
     try { return JSON.parse((await stockage.lire(PROFIL)) || 'null'); } catch { return null; }
   };
+  // Après « Supprimer mes données en ligne », le profil est marqué { supprime: true } : il n'est pas recréé
+  // tout seul (seulement par une action en ligne du joueur : créer une partie, recréer le profil…).
+  const lireProfil = async () => { const p = await lireBrut(); return p && !p.supprime ? p : null; };
   return {
     /** Profil de cet appareil, s'il existe déjà : { id, secret, code_ami } ou null. */
     profilLocal: lireProfil,
@@ -54,6 +57,8 @@ export function creerEnLigne(client, stockage) {
 
     /** Amis, invitations reçues et classement : { profil, amis, invitations, classement }. */
     async social(pseudo) {
+      const brut = await lireBrut();
+      if (brut && brut.supprime) throw new Error('Données en ligne supprimées.');
       let p = await lireProfil();
       if (!p) p = await this.profil(pseudo);
       let r;
@@ -61,11 +66,25 @@ export function creerEnLigne(client, stockage) {
         r = await rpc(client, 'thaayam_social', { p_joueur: p.id, p_secret: p.secret });
       } catch (e) {
         if (!/Profil inconnu/.test(e.message)) throw e;
+        // Données supprimées pendant cet appel : on ne recrée pas de profil
+        const b = await lireBrut();
+        if (b && b.supprime) throw new Error('Données en ligne supprimées.');
         await stockage.ecrire(PROFIL, 'null');
         p = await this.profil(pseudo);
         r = await rpc(client, 'thaayam_social', { p_joueur: p.id, p_secret: p.secret });
       }
       return { profil: p, ...r };
+    },
+
+    /** Supprime toutes mes données en ligne (profil, amis, résultats…) puis oublie le profil sur cet appareil. */
+    async supprimerMesDonnees() {
+      const p = await lireProfil();
+      if (p) {
+        try { await rpc(client, 'thaayam_supprimer', { p_joueur: p.id, p_secret: p.secret }); }
+        catch (e) { if (!/Profil inconnu/.test(e.message)) throw e; }
+      }
+      await stockage.ecrire(PROFIL, JSON.stringify({ supprime: true }));
+      return true;
     },
 
     // ------------------------------------------------------------ partager une partie terminée

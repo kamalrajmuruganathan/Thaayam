@@ -82,6 +82,12 @@
   appli : prop `envols` de `Plateau`) ; confettis quand un joueur de cet appareil (ou son équipe) gagne (site : `confettis()` ;
   appli : `src/Confettis.js`, `CoucheConfettis`) ; bouton « Lancer » qui respire quand c'est à toi (site : classe `a-toi` ;
   appli : `Pulsation` dans Jeu.js). Confettis coupés si l'appareil demande moins de mouvements.
+- Google Play : `docs/play-store/` (GUIDE.md pas à pas pour Kamal, FICHE.md en 5 langues, icône 512, bannière 1024 × 500,
+  captures 1080 × 1920 fr/en/ta faites depuis l'export web de l'appli). Le workflow `android.yml` joint aussi `thaayam.aab`
+  (signé avec la même clé, signature de test d'Expo retirée) à chaque release. Confidentialité : `web/confidentialite.html`.
+  Suppression des données : RPC `thaayam_supprimer` (tournois créés transmis à un autre participant), `supprimerMesDonnees`
+  (en-ligne.js) marque le profil local `{ supprime: true }` → `social()` refuse (« Données en ligne supprimées. ») au lieu
+  de recréer un profil ; bouton dans la carte « Mes amis » (site et appli) + « Recréer mon profil en ligne ».
 - Hors ligne et notifications web : `web/sw.js` (liste `FICHIERS` vérifiée par un test : tout nouveau fichier de
   `web/` ou `moteur/` doit y être ajouté). Sons de l'appli : `app/assets/sons/*.wav` + `app/src/sons.js`.
 - Ordinateur : `moteur/ia.js` (`choisirCoup`), niveaux `facile`, `normal`, `fort` (évaluation + un lancer d'avance),

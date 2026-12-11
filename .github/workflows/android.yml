@@ -88,14 +88,31 @@ jobs:
             app/android/app/build/outputs/apk/release/app-release.apk
           "$OUTILS/apksigner" verify --print-certs thaayam.apk | head -5
           ls -lh thaayam.apk
-          rm -f "$RUNNER_TEMP/thaayam.keystore"
+
+      # Fichier pour Google Play (.aab), signé avec la même clé (clé d'envoi de Play App Signing)
+      - name: Construire et signer l'AAB (Google Play)
+        if: steps.mdp.outputs.ok == '1'
+        working-directory: app/android
+        run: |
+          ./gradlew bundleRelease --no-daemon
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/thaayam.aab"
+          # Expo signe la version « release » avec la clé de test : on retire cette signature
+          zip -q -d "$GITHUB_WORKSPACE/thaayam.aab" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
+          jarsigner -keystore "$RUNNER_TEMP/thaayam.keystore" -storepass:env MDP -keypass:env MDP \
+            -sigalg SHA256withRSA -digestalg SHA-256 "$GITHUB_WORKSPACE/thaayam.aab" thaayam
+          jarsigner -verify "$GITHUB_WORKSPACE/thaayam.aab" | tail -1
+          ls -lh "$GITHUB_WORKSPACE/thaayam.aab"
+
+      - name: Effacer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/thaayam.keystore"
 
       - name: Publier dans Releases
         if: steps.mdp.outputs.ok == '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-${GITHUB_RUN_NUMBER}" thaayam.apk \
+          gh release create "android-${GITHUB_RUN_NUMBER}" thaayam.apk thaayam.aab \
             --target "$GITHUB_SHA" --latest \
             --title "Appli Android n° ${GITHUB_RUN_NUMBER}" \
-            --notes "Télécharge thaayam.apk sur ton téléphone Android et ouvre-le pour l'installer."
+            --notes "Télécharge thaayam.apk sur ton téléphone Android et ouvre-le pour l'installer. thaayam.aab : fichier à envoyer sur la Google Play Console."

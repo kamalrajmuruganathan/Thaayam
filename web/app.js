@@ -547,7 +547,13 @@ async function afficherSocial() {
     social = await (await obtenirEnLigne()).social(p);
   } catch (e) {
     social = null;
-    return cacherSocial(navigator.onLine === false ? t('amisHorsLigne') : traduireErreur(e.message, t));
+    cacherSocial(navigator.onLine === false ? t('amisHorsLigne') : traduireErreur(e.message, t));
+    if (/Données en ligne supprimées/.test(e.message)) {
+      $('zone-amis').append(el('button', { type: 'button', onclick: async () => {
+        try { await (await obtenirEnLigne()).profil(p); afficherSocial(); } catch (x) { cacherSocial(traduireErreur(x.message, t)); }
+      } }, t('supprRecreer')));
+    }
+    return;
   }
   dessinerSocial();
   // Les invitations arrivent sans recharger la page
@@ -594,6 +600,14 @@ function dessinerSocial() {
       } }, t('retirerAmi'))));
   });
   zone.append(liste);
+  // Google Play : chacun peut supprimer ses données en ligne depuis l'appli
+  zone.append(el('p', { class: 'petit' },
+    el('button', { type: 'button', class: 'discret petit', id: 'btn-supprimer-donnees', onclick: async () => {
+      if (!window.confirm(t('supprConfirmer'))) return;
+      try { await (await obtenirEnLigne()).supprimerMesDonnees(); social = null; afficherSocial(); }
+      catch (e) { message('message-amis', traduireErreur(e.message, t), true); }
+    } }, t('supprDonnees')),
+    ' · ', el('a', { href: 'confidentialite.html', target: '_blank', rel: 'noopener' }, t('confidentialite'))));
 
   // Parties de mes amis en ce moment : on peut les regarder
   if (s.en_direct && s.en_direct.length) {

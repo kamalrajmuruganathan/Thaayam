@@ -672,6 +672,12 @@ export const PLUS = {
   ptPartager: ["🔗 Partager cette partie", "🔗 Share this game", "🔗 இந்த ஆட்டத்தைப் பகிர்", "🔗 यह खेल साझा करो", "🔗 මෙම ක්‍රීඩාව බෙදාගන්න"],
   ptTexte: ["Revois ma partie de Thaayam coup par coup :", "Replay my Thaayam game move by move:", "என் தாயம் ஆட்டத்தை நகர்வு நகர்வாகப் பார்:", "मेरा थायम खेल चाल दर चाल फिर से देखो:", "මගේ තායම් ක්‍රීඩාව පියවරෙන් පියවර නැවත බලන්න:"],
   ptCopie: ["Lien copié : envoie-le à tes amis.", "Link copied: send it to your friends.", "இணைப்பு நகலெடுக்கப்பட்டது: நண்பர்களுக்கு அனுப்பு.", "लिंक कॉपी हुआ: दोस्तों को भेजो।", "සබැඳිය පිටපත් විය: මිතුරන්ට යවන්න."],
+  supprDonnees: ["Supprimer mes données en ligne", "Delete my online data", "என் இணையத் தரவை நீக்கு", "मेरा ऑनलाइन डेटा हटाओ", "මගේ මාර්ගගත දත්ත මකන්න"],
+  supprConfirmer: ["Supprimer ton profil en ligne, tes amis, ton classement et tes parties partagées ? C'est définitif. (Tes statistiques sur cet appareil sont gardées.)", "Delete your online profile, friends, ranking and shared games? This cannot be undone. (Your statistics on this device are kept.)", "உன் இணைய சுயவிவரம், நண்பர்கள், தரவரிசை, பகிர்ந்த ஆட்டங்களை நீக்கவா? இதைத் திரும்பப் பெற முடியாது. (இந்தச் சாதனத்தில் உள்ள புள்ளிவிவரங்கள் வைக்கப்படும்.)", "तुम्हारी ऑनलाइन प्रोफ़ाइल, दोस्त, रैंकिंग और साझा खेल हटाएँ? यह वापस नहीं होगा। (इस डिवाइस के आँकड़े रखे जाएँगे।)", "ඔබගේ මාර්ගගත පැතිකඩ, මිතුරන්, ශ්‍රේණිගත කිරීම සහ බෙදාගත් ක්‍රීඩා මකන්නද? මෙය ආපසු හැරවිය නොහැක. (මෙම උපාංගයේ සංඛ්‍යාලේඛන තබා ගනී.)"],
+  supprFait: ["Tes données en ligne ont été supprimées.", "Your online data has been deleted.", "உன் இணையத் தரவு நீக்கப்பட்டது.", "तुम्हारा ऑनलाइन डेटा हटा दिया गया।", "ඔබගේ මාර්ගගත දත්ත මකා දමන ලදී."],
+  supprRecreer: ["Recréer mon profil en ligne", "Create my online profile again", "என் இணைய சுயவிவரத்தை மீண்டும் உருவாக்கு", "मेरी ऑनलाइन प्रोफ़ाइल फिर से बनाओ", "මගේ මාර්ගගත පැතිකඩ නැවත සාදන්න"],
+  annuler: ["Annuler", "Cancel", "ரத்து செய்", "रद्द करो", "අවලංගු කරන්න"],
+  confidentialite: ["Confidentialité", "Privacy", "தனியுரிமை", "गोपनीयता", "පෞද්ගලිකත්වය"],
   srvPtInvalide: ["Cette partie ne peut pas être partagée.", "This game cannot be shared.", "இந்த ஆட்டத்தைப் பகிர முடியாது.", "यह खेल साझा नहीं किया जा सकता।", "මෙම ක්‍රීඩාව බෙදාගත නොහැක."],
   srvPtLongue: ["Cette partie est trop longue pour être partagée.", "This game is too long to be shared.", "இந்த ஆட்டம் பகிர மிக நீளமானது.", "यह खेल साझा करने के लिए बहुत लंबा है।", "මෙම ක්‍රීඩාව බෙදා ගැනීමට දිග වැඩියි."],
   srvPtTrop: ["Trop de partages aujourd’hui : réessaie demain.", "Too many shares today: try again tomorrow.", "இன்று அதிகமான பகிர்வுகள்: நாளை முயல்.", "आज बहुत साझा किए: कल फिर कोशिश करो।", "අද බෙදාගැනීම් වැඩියි: හෙට නැවත උත්සාහ කරන්න."],
@@ -685,6 +691,7 @@ export const PLUS = {
 /** Messages d'erreur du serveur (en français) → clé de traduction. */
 export const ERREURS_PLUS = [
   ['Profil inconnu', 'srvProfil'],
+  ['Données en ligne supprimées', 'supprFait'],
   ['Code ami introuvable', 'srvCodeAmi'],
   ["C'est ton propre code ami", 'srvPropreCode'],
   ["Trop d'amis (50 au maximum)", 'srvTropAmis'],

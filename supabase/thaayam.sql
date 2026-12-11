@@ -1024,3 +1024,25 @@ revoke all on function public.thaayam_partager(uuid, uuid, jsonb) from public;
 revoke all on function public.thaayam_partage(text) from public;
 grant execute on function public.thaayam_partager(uuid, uuid, jsonb) to anon, authenticated;
 grant execute on function public.thaayam_partage(text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Supprimer mes données en ligne (exigé par Google Play) : profil, amis, invitations, résultats,
+-- notifications, parties du jour, parties partagées. Les tournois que j'ai créés passent à un autre
+-- participant (sinon ils sont supprimés). Les parties en cours gardent seulement le pseudo affiché,
+-- effacé avec elles par thaayam_menage.
+-- ---------------------------------------------------------------------
+create or replace function public.thaayam_supprimer(p_joueur uuid, p_secret uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  update thaayam_tournois t
+     set createur = (select tj.joueur from thaayam_tournoi_joueurs tj
+                      where tj.code = t.code and tj.joueur <> p_joueur order by tj.joueur limit 1)
+   where t.createur = p_joueur
+     and exists (select 1 from thaayam_tournoi_joueurs tj where tj.code = t.code and tj.joueur <> p_joueur);
+  delete from thaayam_joueurs where id = p_joueur;
+end $$;
+revoke all on function public.thaayam_supprimer(uuid, uuid) from public;
+grant execute on function public.thaayam_supprimer(uuid, uuid) to anon, authenticated;
