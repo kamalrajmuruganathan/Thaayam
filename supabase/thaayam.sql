@@ -495,6 +495,18 @@ begin
         join thaayam_joueurs j on j.id = i.de
         join thaayam_parties p on p.code = i.code
        where i.pour = p_joueur and p.statut = 'attente'), '[]'::jsonb),
+    -- Parties en cours de mes amis (à regarder), sauf celles où je joue
+    'en_direct', coalesce((
+      select jsonb_agg(jsonb_build_object('code', x.code, 'amis', x.amis, 'joueurs', x.nb) order by x.maj_le desc)
+        from (select p.code, p.maj_le, jsonb_array_length(p.joueurs) as nb, jsonb_agg(distinct j.pseudo) as amis
+                from thaayam_parties p
+                join thaayam_jetons tj on tj.code = p.code
+                join thaayam_amis a on a.joueur = p_joueur and a.ami = tj.joueur
+                join thaayam_joueurs j on j.id = tj.joueur
+               where p.statut = 'en_cours' and p.maj_le > now() - interval '6 hours'
+                 and not exists (select 1 from thaayam_jetons m where m.code = p.code and m.joueur = p_joueur)
+               group by p.code, p.maj_le, p.joueurs
+               order by p.maj_le desc limit 10) x), '[]'::jsonb),
     'classement', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', x.id, 'pseudo', x.pseudo, 'moi', x.id = p_joueur, 'cote', x.cote,
@@ -959,3 +971,56 @@ grant execute on function public.thaayam_tournoi_demarrer(uuid, uuid, text) to a
 grant execute on function public.thaayam_tournoi_lier(uuid, uuid, text, text) to anon, authenticated;
 grant execute on function public.thaayam_tournoi_etat(uuid, uuid, text) to anon, authenticated;
 grant execute on function public.thaayam_mes_tournois(uuid, uuid) to anon, authenticated;
+
+
+-- ---------------------------------------------------------------- partager une partie terminée (lien « revoir »)
+create table if not exists public.thaayam_partages (
+  code    text primary key,
+  etat    jsonb not null,
+  joueur  uuid references public.thaayam_joueurs(id) on delete cascade,
+  cree_le timestamptz not null default now()
+);
+alter table public.thaayam_partages enable row level security;
+revoke all on public.thaayam_partages from anon, authenticated;
+
+create or replace function public.thaayam_partager(p_joueur uuid, p_secret uuid, p_etat jsonb)
+returns text
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_code text;
+  alphabet constant text := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  if p_etat is null or jsonb_typeof(p_etat) <> 'object' or p_etat->>'phase' <> 'fini'
+     or jsonb_typeof(p_etat->'histo') <> 'array' then raise exception 'Partie invalide'; end if;
+  if pg_column_size(p_etat) > 300000 then raise exception 'Partie trop longue'; end if;
+  if (select count(*) from thaayam_partages where joueur = p_joueur and cree_le > now() - interval '1 day') >= 30 then
+    raise exception 'Trop de partages aujourd''hui';
+  end if;
+  delete from thaayam_partages where cree_le < now() - interval '180 days';
+  loop
+    v_code := 'R';
+    for i in 1..6 loop v_code := v_code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1); end loop;
+    exit when not exists (select 1 from thaayam_partages where code = v_code);
+  end loop;
+  insert into thaayam_partages (code, etat, joueur) values (v_code, p_etat, p_joueur);
+  return v_code;
+end $$;
+
+create or replace function public.thaayam_partage(p_code text)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v jsonb;
+begin
+  select etat into v from thaayam_partages where code = upper(btrim(coalesce(p_code, '')));
+  if not found then raise exception 'Partage introuvable'; end if;
+  return v;
+end $$;
+
+revoke all on function public.thaayam_partager(uuid, uuid, jsonb) from public;
+revoke all on function public.thaayam_partage(text) from public;
+grant execute on function public.thaayam_partager(uuid, uuid, jsonb) to anon, authenticated;
+grant execute on function public.thaayam_partage(text) to anon, authenticated;

@@ -11,7 +11,7 @@ import { notifsPossibles, notifsActives, activerNotifs, couperNotifs } from '../
  * Cartes de l'accueil liées aux amis : invitations reçues, mes amis (code ami), classement, notifications.
  * surRejoindre(code) : rejoindre une partie où un ami m'invite.
  */
-export default function Social({ pseudo, surRejoindre }) {
+export default function Social({ pseudo, surRejoindre, surRegarder = null }) {
   const c = useCouleurs();
   const t = useT();
   const [social, setSocial] = useState(null);
@@ -99,6 +99,14 @@ export default function Social({ pseudo, surRejoindre }) {
         <Carte titre={t('invitationsTitre')}>
           {social.invitations.map((inv) => (
             <Bouton key={inv.code} principal titre={t('invitePar', { nom: inv.de, code: inv.code })} onPress={() => surRejoindre(inv.code)} />
+          ))}
+        </Carte>
+      ) : null}
+
+      {social && surRegarder && social.en_direct && social.en_direct.length ? (
+        <Carte titre={t('spEnDirect')}>
+          {social.en_direct.map((x) => (
+            <Bouton key={x.code} titre={`${t('spRegarder')} · ${t('spPartie', { amis: x.amis.join(', '), n: x.joueurs })}`} onPress={() => surRegarder(x.code)} />
           ))}
         </Carte>
       ) : null}

@@ -186,6 +186,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
     const e = session && session.etat;
     if (!e || e.phase !== 'fini' || statsNoteesRef.current === e) return;
     statsNoteesRef.current = e;
+    if (session.spectateur) return; // on regardait la partie d'un ami : rien à compter
     const infos = session.mode === 'ligne' ? { mode: 'ligne', place: session.place, code: session.partie.code } : { mode: 'local' };
     stockage.lire('thaayam:stats')
       .then((t) => stockage.ecrire('thaayam:stats', JSON.stringify(noterFin(normaliserStats(JSON.parse(t || 'null')), e, infos))))
@@ -270,11 +271,11 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
     arretRef.current = null;
   }
 
-  async function ouvrirEnLigne(codePartie, place, jeton) {
+  async function ouvrirEnLigne(codePartie, place, jeton, spectateur = false) {
     arreterSuivi();
     const partie = await enLigne.lire(codePartie);
     const reactionVue = { n: partie.reaction ? partie.reaction.n : 0 };
-    setSession({ mode: 'ligne', partie, etat: partie.etat, place, jeton });
+    setSession({ mode: 'ligne', partie, etat: partie.etat, place, jeton, ...(spectateur ? { spectateur: true } : {}) });
     setEcran(partie.statut === 'attente' ? 'salon' : 'jeu');
     // Mises à jour reçues pendant une animation : on garde la plus récente et on la traite juste après.
     let enAttente = null;
@@ -474,6 +475,14 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   }
 
   let contenu;
+  /** Partager une partie terminée : lien du site pour la revoir coup par coup (avec l'analyse). */
+  async function partagerPartie(etatFini) {
+    try {
+      const codePartage = await enLigne.partager(etatFini, pseudo.trim() || N(etatFini.joueurs[0].nom));
+      const lien = `https://thaayam.kamalraj-28.workers.dev/?revoir=${codePartage}`;
+      try { await Share.share({ message: `${t('ptTexte')} ${lien}` }); } catch { setMessage(lien); }
+    } catch (e) { setMessage(traduireErreur(e.message, t)); }
+  }
   function jouerChapitre(cleChapitre) {
     setMessage('');
     setFinCampagne(null);
@@ -547,8 +556,10 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
         guide={!!session.guide} desRoulent={desRoulent} enMouvement={enMouvement} eclat={eclat}
         surRevoir={() => revoirPartie(session.etat, 'jeu')}
         message={message} surAction={agir} surQuitter={quitter} surReglesJeu={voirReglesJeu}
-        bulle={bulle} surReaction={session.mode === 'ligne' ? reagir : null}
-        surRevanche={session.mode === 'ligne' ? revanche : null} revancheExiste={!!(session.partie && session.partie.revanche)}
+        bulle={bulle} surReaction={session.mode === 'ligne' && !session.spectateur ? reagir : null}
+        enTete={session.spectateur ? <Texte attenue style={{ textAlign: 'center', fontSize: 13 }}>{t('spBandeau')}</Texte> : null}
+        surPartager={!session.spectateur ? () => partagerPartie(session.etat) : null}
+        surRevanche={session.mode === 'ligne' && !session.spectateur ? revanche : null} revancheExiste={!!(session.partie && session.partie.revanche)}
         surRejouer={() => (session.etat.partieDuJour ? nouvellePartieJour().then((e) => setSession((s) => ({ ...s, etat: e }))) : setSession((s) => ({
           ...s,
           etat: s.guide ? nouvellePartieGuidee(pseudo.trim())
@@ -565,7 +576,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
           ) : null}
         </>
       ) : null}
-      {session.mode === 'ligne' ? discussion(session) : null}
+      {session.mode === 'ligne' && !session.spectateur ? discussion(session) : null}
       </>
     );
   } else {
@@ -622,7 +633,8 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
           </Carte>
         ) : null}
         <Champ libelle={t('pseudo')} value={pseudo} onChangeText={memoriserPseudo} maxLength={20} placeholder={t('pseudoExemple')} />
-        <Social pseudo={pseudo.trim()} surRejoindre={(c2) => { setCode(c2); rejoindreCode(c2); }} />
+        <Social pseudo={pseudo.trim()} surRejoindre={(c2) => { setCode(c2); rejoindreCode(c2); }}
+          surRegarder={(c2) => ouvrirEnLigne(c2, -1, null, true).catch((e) => setMessage(traduireErreur(e.message, t)))} />
         <Carte titre={t('jouerEnLigne')}>
           <Bouton principal titre={t('creerPartie')} desactive={occupe}
             onPress={() => { if (!pseudo.trim()) return setMessage(t('errPseudo')); setMessage(''); setMode('ligne'); setEcran('reglages'); }} />

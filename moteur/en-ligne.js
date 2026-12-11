@@ -68,6 +68,17 @@ export function creerEnLigne(client, stockage) {
       return { profil: p, ...r };
     },
 
+    // ------------------------------------------------------------ partager une partie terminée
+    /** Enregistre une partie terminée et renvoie son code de partage (« RXXXXXX »). */
+    async partager(etat, pseudo) {
+      const p = await this.profilOuCreer(pseudo);
+      return rpc(client, 'thaayam_partager', { p_joueur: p.id, p_secret: p.secret, p_etat: etat });
+    },
+    /** Partie partagée (état final, à revoir coup par coup). */
+    async lirePartage(code) {
+      return rpc(client, 'thaayam_partage', { p_code: code });
+    },
+
     // ------------------------------------------------------------ tournois entre amis
     /** Profil de l'appareil (créé avec ce pseudo s'il n'existe pas encore). */
     async profilOuCreer(pseudo) {

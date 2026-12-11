@@ -184,6 +184,7 @@ $('btn-stats-zero').addEventListener('click', () => {
 function noterStats(etat) {
   if (!session || etat.phase !== 'fini' || session.statsNotees === etat) return;
   session.statsNotees = etat;
+  if (session.spectateur) return; // on regardait la partie d'un ami : rien à compter
   garderReplay(etat);
   const infos = session.mode === 'ligne'
     ? { mode: 'ligne', place: session.place, code: session.partie.code } : { mode: 'local' };
@@ -385,7 +386,7 @@ let stylePion = (() => { try { return localStorage.getItem('thaayam:stylePion') 
 /** Places des joueurs de cet appareil (en ligne : ma place ; sinon les joueurs humains). */
 function joueursDeCetAppareil(etat) {
   if (!session || !etat) return new Set();
-  if (session.mode === 'ligne') return new Set([session.place]);
+  if (session.mode === 'ligne') return new Set(session.spectateur ? [] : [session.place]);
   return new Set(etat.joueurs.map((j, i) => (j.ordi ? -1 : i)).filter((i) => i >= 0));
 }
 function decorer(grp, cx, cy, r, style) {
@@ -593,6 +594,16 @@ function dessinerSocial() {
       } }, t('retirerAmi'))));
   });
   zone.append(liste);
+
+  // Parties de mes amis en ce moment : on peut les regarder
+  if (s.en_direct && s.en_direct.length) {
+    zone.append(el('p', { class: 'attenue petit' }, t('spEnDirect')));
+    s.en_direct.forEach((x) => {
+      const b = el('button', { type: 'button' }, `${t('spRegarder')} · ${t('spPartie', { amis: x.amis.join(', '), n: x.joueurs })}`);
+      b.addEventListener('click', () => ouvrirSpectateur(x.code).catch((e) => message('message-amis', traduireErreur(e.message, t), true)));
+      zone.append(b);
+    });
+  }
 
   // Invitations reçues
   $('carte-invitations').hidden = !s.invitations.length;
@@ -1043,6 +1054,17 @@ async function ouvrirPartieEnLigne(code, place, jeton) {
   afficherPartieEnLigne();
 }
 
+/** Regarder la partie en ligne d'un ami, sans jouer (pas de place, pas de discussion ni d'appel). */
+async function ouvrirSpectateur(code) {
+  arreterSuivi();
+  const api = await obtenirEnLigne();
+  const partie = await api.lire(code);
+  session = { mode: 'ligne', spectateur: true, partie, etat: partie.etat, place: -1, jeton: null, reactionVue: partie.reaction ? partie.reaction.n : 0 };
+  session.arret = api.suivre(code, (nouvelle) => traiterMiseAJour(nouvelle));
+  history.replaceState(null, '', `?regarder=${code}`);
+  afficherPartieEnLigne();
+}
+
 /** Mise à jour reçue du serveur (coup d'un autre joueur, message rapide, revanche…). */
 function traiterMiseAJour(nouvelle) {
     if (!session || session.mode !== 'ligne' || nouvelle.code !== session.partie.code) return;
@@ -1147,7 +1169,7 @@ let canalAppel = null;
 /** Discussion et appels apparaissent dans le salon d'attente, puis sous le plateau pendant la partie. */
 function placerZonePartie() {
   const zone = $('zone-partie-ligne');
-  const enLigne = session && session.mode === 'ligne';
+  const enLigne = session && session.mode === 'ligne' && !session.spectateur;
   zone.hidden = !enLigne;
   if (!enLigne) return;
   if (session.partie.statut === 'attente') {
@@ -1683,6 +1705,29 @@ $('btn-rejouer').addEventListener('click', () => {
   dessinerJeu();
 });
 $('btn-revoir').addEventListener('click', () => { if (session && session.etat) ouvrirRevoir(session.etat, 'jeu'); });
+// Partager une partie terminée : lien « ?revoir=CODE » pour la revoir coup par coup (avec l'analyse)
+$('btn-partager-partie').addEventListener('click', async () => {
+  const b = $('btn-partager-partie');
+  if (!session || !session.etat) return;
+  b.disabled = true;
+  try {
+    const nom = pseudo() || nomAffiche(session.etat.joueurs[0].nom);
+    const code = await (await obtenirEnLigne()).partager(session.etat, nom);
+    const lien = `${location.origin}${location.pathname}?revoir=${code}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Thaayam', text: t('ptTexte'), url: lien }); } catch { /* annulé */ }
+    } else {
+      try { await navigator.clipboard.writeText(`${t('ptTexte')} ${lien}`); message('jeu-message', t('ptCopie')); } catch { message('jeu-message', lien); }
+    }
+  } catch (e) {
+    message('jeu-message', traduireErreur(e.message, t), true);
+  } finally { b.disabled = false; }
+});
+$('btn-regarder-code').addEventListener('click', async () => {
+  const code = $('code-rejoindre').value.trim().toUpperCase();
+  if (!code) return message('message-accueil', t('errCode'), true);
+  try { await ouvrirSpectateur(code); } catch (e) { message('message-accueil', traduireErreur(e.message, t), true); }
+});
 $('btn-son').addEventListener('click', () => { basculerSon(); majBoutonSon(); });
 $('btn-vibr').addEventListener('click', () => { basculerVibrations(); majBoutonVibr(); });
 function majBoutonVibr() {
@@ -1838,10 +1883,13 @@ function dessinerJeu() {
   $('btn-rejouer').hidden = !(etat.phase === 'fini' && session.mode === 'local');
   if (etat.phase !== 'fini') $('gain-partie').hidden = true;
   $('btn-revoir').hidden = !(etat.phase === 'fini' && Array.isArray(etat.histo));
-  const enLigneFinie = etat.phase === 'fini' && session.mode === 'ligne';
+  $('btn-partager-partie').hidden = !(etat.phase === 'fini' && Array.isArray(etat.histo) && session.mode !== 'probleme');
+  const enLigneFinie = etat.phase === 'fini' && session.mode === 'ligne' && !session.spectateur;
   $('btn-revanche').hidden = !enLigneFinie;
   $('btn-revanche').textContent = session.partie && session.partie.revanche ? t('rejoindreRevanche') : t('revanche');
-  $('reactions').hidden = session.mode !== 'ligne';
+  $('reactions').hidden = session.mode !== 'ligne' || !!session.spectateur;
+  $('bandeau-spectateur').hidden = !session.spectateur;
+  if (session.spectateur) $('btn-lancer').hidden = true;
   placerZonePartie();
   noterStats(etat);
   const entree = coups.find((c) => c.depuis === -1 && !c.groupe);
@@ -1923,12 +1971,12 @@ function dessinerPlateau(etat, g, coups, plateau = $('plateau'), avecTrajet = vo
   const T = themePlateau(themeChoisi());
   const id = (nom) => `${racine.id}-${nom}`; // identifiants propres à ce dessin (plusieurs plateaux dans la page)
   // En ligne, chaque joueur voit son bras en bas, face à lui : on tourne tout le plateau
-  const angle = racine.id === 'plateau' && session && session.mode === 'ligne' ? angleVue(g, session.place)
+  const angle = racine.id === 'plateau' && session && session.mode === 'ligne' && !session.spectateur ? angleVue(g, session.place)
     : racine.id === 'plateau' && session && session.mode === 'probleme' ? angleVue(g, session.liste[session.index].joueur) : 0;
   // Trajet d'aide : en ligne, son propre trajet ; en local, celui du joueur humain qui joue (ou du premier humain)
   const premierHumain = Math.max(0, etat.joueurs.findIndex((j) => !j.ordi));
   const qui = !(avecTrajet && session) ? null
-    : session.mode === 'ligne' ? session.place : (etat.joueurs[etat.tour].ordi ? premierHumain : etat.tour);
+    : session.mode === 'ligne' ? (session.spectateur ? etat.tour : session.place) : (etat.joueurs[etat.tour].ordi ? premierHumain : etat.tour);
 
   const avecLueur = {};
   // Pour la fluidité : le décor (fond, cases, arcs, trajet) n'est dessiné qu'une fois ;
@@ -2313,6 +2361,20 @@ $('btn-revoir-retour').addEventListener('click', () => {
 // ---------------------------------------------------------------- démarrage
 async function demarrage() {
   afficherAccueil();
+  const partage = new URLSearchParams(location.search).get('revoir');
+  if (partage) {
+    try {
+      const etat = await (await obtenirEnLigne()).lirePartage(partage);
+      ouvrirRevoir(etat, 'accueil');
+    } catch (e) { message('message-accueil', traduireErreur(e.message, t), true); }
+    history.replaceState(null, '', location.pathname);
+    return;
+  }
+  const regarder = new URLSearchParams(location.search).get('regarder');
+  if (regarder) {
+    try { await ouvrirSpectateur(regarder.toUpperCase()); } catch (e) { message('message-accueil', traduireErreur(e.message, t), true); }
+    return;
+  }
   const code = new URLSearchParams(location.search).get('code');
   if (!code) return;
   const place = (() => { try { return JSON.parse(memoire.lire(`thaayam:${code.toUpperCase()}`)); } catch { return null; } })();

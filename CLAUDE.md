@@ -44,6 +44,11 @@
   `nouvellePartieCampagne`, `etoilesPartie` (victoire, ≥ 2 pions coupés, aucun pion adverse arrivé), `noterCampagne`,
   `estDebloque`, `etatCampagne`) ; `etat.campagne` ; stockage `thaayam:campagne`. Textes `<cle>Nom` / `<cle>Intro`.
   Site : carte `carte-campagne` + `ecran-campagne` ; appli : `app/src/ecrans/Campagne.js`.
+- Regarder et partager : `thaayam_social` renvoie `en_direct` (parties en cours de mes amis, < 6 h, où je ne joue pas) ;
+  spectateur = session `mode: 'ligne'`, `spectateur: true`, `place: -1` (pas de stats, discussion, appel, réactions ni revanche ;
+  site `ouvrirSpectateur`, lien `?regarder=CODE`, bouton 👀 à côté de « Rejoindre » ; appli : `ouvrirEnLigne(code, -1, null, true)`,
+  `Jeu` avec `moi = -1`). Partage d'une partie terminée : table `thaayam_partages` + RPC `thaayam_partager` (30 par jour,
+  300 Ko max, gardé 180 jours) / `thaayam_partage` ; lien `?revoir=CODE` ouvre l'écran Revoir (avec l'analyse).
 - Partie guidée : `moteur/guide.js` (`conseilGuide`, `lancerGuide`). Classement : `moteur/classement.js`
   (tri par cote en ligne si le serveur la donne, puis victoires).
 - Progression (toutes les parties, sur l'appareil) : `moteur/progression.js` (`noterPartie`, `noterAnalyse`, XP et niveaux

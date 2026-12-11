@@ -12,11 +12,11 @@ import { traduireJournal, traduireNom, traduireReaction, resumeReglesTraduit } f
 
 /**
  * Écran de jeu (local ou en ligne).
- * moi : index du joueur sur cet appareil (null en local : tout le monde joue ici).
+ * moi : index du joueur sur cet appareil (null en local : tout le monde joue ici ; -1 : on regarde sans jouer).
  * surAction(nouvelEtat) : applique / envoie le nouvel état.
  */
 export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter, surRejouer, surReglesJeu,
-  bulle, surReaction, surRevanche, revancheExiste, guide = false, desRoulent = null, enMouvement = null, eclat = null, surRevoir = null, suggestion = null, enTete = null, bloque = false }) {
+  bulle, surReaction, surRevanche, revancheExiste, surPartager = null, guide = false, desRoulent = null, enMouvement = null, eclat = null, surRevoir = null, suggestion = null, enTete = null, bloque = false }) {
   const c = useCouleurs();
   const theme = useTheme();
   const lumineux = themeLumineux(theme);
@@ -88,8 +88,8 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
 
       <View style={{ alignItems: 'center' }}>
         <Plateau etat={etat} coups={coups} largeur={largeur} surPion={jouerPion} conseil={suggestion}
-          enMouvement={enMouvement} eclat={eclat} vue={moi}
-          trajetDe={voirTrajet ? (moi !== null ? moi : actif.ordi ? Math.max(0, etat.joueurs.findIndex((j) => !j.ordi)) : etat.tour) : null} />
+          enMouvement={enMouvement} eclat={eclat} vue={moi !== null && moi >= 0 ? moi : null}
+          trajetDe={voirTrajet ? (moi !== null ? (moi >= 0 ? moi : etat.tour) : actif.ordi ? Math.max(0, etat.joueurs.findIndex((j) => !j.ordi)) : etat.tour) : null} />
       </View>
 
       {enTete}
@@ -154,6 +154,9 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
           {etat.phase === 'fini' && moi === null ? <Bouton style={{ flex: 1 }} principal titre={t('rejouer')} onPress={surRejouer} /> : null}
           {etat.phase === 'fini' && surRevoir && Array.isArray(etat.histo) ? (
             <Bouton style={{ flex: 1 }} titre={t('revoir')} onPress={surRevoir} />
+          ) : null}
+          {etat.phase === 'fini' && surPartager && Array.isArray(etat.histo) ? (
+            <Bouton style={{ flex: 1 }} titre={t('ptPartager')} onPress={surPartager} />
           ) : null}
           {etat.phase === 'fini' && surRevanche ? (
             <Bouton style={{ flex: 1 }} principal desactive={occupe} titre={revancheExiste ? t('rejoindreRevanche') : t('revanche')} onPress={surRevanche} />
