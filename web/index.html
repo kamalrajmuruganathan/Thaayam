@@ -74,6 +74,12 @@
         <ol id="jour-classement" class="liste-classement" hidden></ol>
       </div>
 
+      <div id="carte-saison" class="carte">
+        <h2 data-i18n="saTitre">🌍 Classement mondial</h2>
+        <p id="saison-resume" class="petit"></p>
+        <button id="btn-saison" data-i18n="saVoir">Voir le classement mondial</button>
+      </div>
+
       <div id="carte-tournoi" class="carte">
         <h2 data-i18n="trTitre">🏆 Tournoi entre amis</h2>
         <p class="attenue petit" data-i18n="trAide"></p>
@@ -278,6 +284,23 @@
       <p id="campagne-total-ecran"></p>
       <p class="attenue petit" data-i18n="cpEtoilesAide"></p>
       <div id="campagne-liste"></div>
+    </section>
+
+    <section id="ecran-saison" class="ecran" hidden>
+      <button id="btn-saison-retour" class="retour" data-i18n="retour">← Retour</button>
+      <h2 data-i18n="saTitre">🌍 Classement mondial</h2>
+      <div class="carte">
+        <p><strong id="saison-nom"></strong> <span id="saison-jours" class="attenue petit"></span></p>
+        <p class="attenue petit" data-i18n="saAide"></p>
+        <p id="saison-moi"></p>
+        <div class="ligne">
+          <button id="btn-saison-prec" data-i18n="saPrecedente">◀ Saison précédente</button>
+          <button id="btn-saison-suiv" data-i18n="saSuivante">Saison suivante ▶</button>
+        </div>
+      </div>
+      <div id="saison-badges" class="carte" hidden></div>
+      <ol id="saison-liste" class="liste-classement"></ol>
+      <p class="attenue petit" data-i18n="saPublic"></p>
     </section>
 
     <section id="ecran-tournoi" class="ecran" hidden>

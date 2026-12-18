@@ -934,3 +934,25 @@ test('tutoriel : les 7 leçons se réussissent avec les dés imposés, progressi
   for (let n = 0; n < NB_LECONS; n++) t = noterLecon(t, n);
   assert.equal(prochaineLecon(t), null);
 });
+
+test('saisons : clé du mois, voisines, jours restants, badges, réponse du serveur nettoyée', async () => {
+  const { saisonDe, saisonVoisine, saisonValide, partiesSaison, joursRestants, badgeSaison, normaliserSaison } = await import('./saisons.js');
+  assert.equal(saisonDe(new Date(Date.UTC(2026, 11, 18, 23, 59))), '2026-12');
+  assert.equal(saisonDe(new Date(Date.UTC(2027, 0, 1, 0, 0))), '2027-01');
+  assert.equal(saisonVoisine('2027-01', -1), '2026-12');
+  assert.equal(saisonVoisine('2026-12', 1), '2027-01');
+  assert.ok(saisonValide('2026-12') && !saisonValide('2026-13') && !saisonValide('x'));
+  assert.deepEqual(partiesSaison('2026-03'), { m: 3, a: 2026 });
+  assert.equal(joursRestants(new Date(Date.UTC(2026, 11, 18, 12))), 14);
+  assert.equal(joursRestants(new Date(Date.UTC(2026, 11, 31, 23))), 1);
+  assert.equal(badgeSaison(1).emoji, '🥇');
+  assert.equal(badgeSaison(3).cle, 'saBadge3');
+  assert.equal(badgeSaison(10).cle, 'saBadgeTop');
+  assert.equal(badgeSaison(11), null);
+  const n = normaliserSaison({ saison: '2026-12', total: 3, joueurs: [{ rang: 1, pseudo: 'A', points: 9 }, null],
+    moi: { rang: 2, points: 4 }, badges: [{ saison: '2026-10', rang: 12 }, { saison: '2026-10', rang: 2 }, { saison: '2026-11', rang: 7 }] }, '2026-12');
+  assert.equal(n.joueurs.length, 1);
+  assert.equal(n.moi.rang, 2);
+  assert.deepEqual(n.badges.map((b) => b.saison), ['2026-11', '2026-10']);
+  assert.deepEqual(normaliserSaison(null, '2026-12').joueurs, []);
+});

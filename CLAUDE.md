@@ -53,6 +53,13 @@
   arriver ; positions préparées, dés imposés `lancerTutoriel`, `etatLecon` = reussi / rate / en_cours ; textes `<cle>Titre/Texte/But/Fin`),
   stockage `thaayam:tutoriel` ({ faites }). Site : carte `#carte-tutoriel` + encadré `#tutoriel` (session `mode: 'tuto'`) ;
   appli : `app/src/ecrans/Tutoriel.js` (`CarteTutoriel`, Jeu avec `lancerImpose`).
+- Saisons et classement mondial : une saison = un mois UTC (« AAAA-MM »), `moteur/saisons.js` (`saisonDe`, `saisonVoisine`,
+  `joursRestants`, `badgeSaison` 1er/2e/3e/top 10, `normaliserSaison`, `SAISON_DEBUT` = 2026-12). SQL : table `thaayam_saisons`,
+  `thaayam_saison_ajouter` (interne ; 10 parties en ligne comptées par jour), `thaayam_saison_partie` (appelée par `thaayam_jouer` :
+  gagnée +3, perdue +1, au moins 2 profils), `thaayam_noter_jour` (+5 / +1 au 1er essai), RPC `thaayam_saison` (50 premiers, ma place,
+  mes badges des saisons passées) ; appliqué sur Supabase le 18/12/2026. `saison(cle, pseudo)` (en-ligne.js) crée le profil avec le
+  pseudo, sauf données supprimées. Site : carte `#carte-saison` + `ecran-saison` ; appli : `app/src/ecrans/Saisons.js` (`CarteSaison`).
+  Pseudos visibles de tous (indiqué dans `confidentialite.html`).
 - Partie guidée : `moteur/guide.js` (`conseilGuide`, `lancerGuide`). Classement : `moteur/classement.js`
   (tri par cote en ligne si le serveur la donne, puis victoires).
 - Progression (toutes les parties, sur l'appareil) : `moteur/progression.js` (`noterPartie`, `noterAnalyse`, XP et niveaux

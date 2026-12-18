@@ -28,6 +28,7 @@ import Problemes from './src/ecrans/Problemes';
 import Tutoriel, { CarteTutoriel } from './src/ecrans/Tutoriel';
 import Tournoi, { CarteTournoi } from './src/ecrans/Tournoi';
 import Campagne, { CarteCampagne, lireCampagne } from './src/ecrans/Campagne';
+import Saisons, { CarteSaison } from './src/ecrans/Saisons';
 import { CHAPITRES, nouvellePartieCampagne, noterCampagne, texteEtoiles } from '../moteur/campagne.js';
 import { StylePionContexte } from './src/stylePion';
 import { styleValide } from '../moteur/styles.js';
@@ -520,6 +521,8 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   }
   if (ecran === 'tutoriel') {
     contenu = <Tutoriel key={`tu${tutoDepart}`} depart={tutoDepart} pseudo={pseudo.trim()} surRetour={() => setEcran('accueil')} surReglesJeu={voirReglesJeu} />;
+  } else if (ecran === 'saisons') {
+    contenu = <Saisons surRetour={() => setEcran('accueil')} pseudo={pseudo.trim()} />;
   } else if (ecran === 'campagne') {
     contenu = <Campagne surRetour={() => setEcran('accueil')} surJouer={jouerChapitre} />;
   } else if (ecran === 'tournoi' && tournoiCode) {
@@ -626,6 +629,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
         </Carte>
         <CarteTutoriel surOuvrir={(n) => { setTutoDepart(n); setEcran('tutoriel'); }} />
         <CarteCampagne surOuvrir={() => setEcran('campagne')} />
+        <CarteSaison pseudo={pseudo.trim()} surOuvrir={() => { if (!pseudo.trim()) return setMessage(t('errPseudo')); setMessage(''); setEcran('saisons'); }} />
         <Carte titre={t('jrTitre')}>
           <Texte attenue style={{ fontSize: 13 }}>{t('jrAide')}</Texte>
           {jourInfo ? <Texte style={{ fontWeight: '700' }}>{jourInfo.etat}</Texte> : null}

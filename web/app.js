@@ -10,6 +10,7 @@ import { problemesDuJour, verifierProbleme, jourDe } from './moteur/problemes.js
 import { stylesPions, styleValide, decorPion } from './moteur/styles.js';
 import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour } from './moteur/jour.js';
 import { CHAPITRES, nouvellePartieCampagne, noterCampagne, etatCampagne, texteEtoiles } from './moteur/campagne.js';
+import { saisonDe, saisonVoisine, partiesSaison, joursRestants, badgeSaison, normaliserSaison, SAISON_DEBUT } from './moteur/saisons.js';
 import { LECONS, NB_LECONS, departLecon, lancerTutoriel, etatLecon, normaliserTutoriel, noterLecon, prochaineLecon, CLE_STOCKAGE as CLE_TUTO } from './moteur/tutoriel.js';
 import { sons, sonActif, basculerSon, vibrationsActives, basculerVibrations, vibrer } from './sons.js';
 import { creerAppel, appelsPossibles } from './appel.js';
@@ -158,6 +159,7 @@ function afficherAccueil() {
   afficherMesTournois();
   afficherCampagneAccueil();
   afficherTutorielAccueil();
+  afficherSaisonAccueil();
   $('btn-reprendre').hidden = !partieLocaleGardee();
   afficherStats();
   afficherReplays();
@@ -386,6 +388,69 @@ function afficherCampagne() {
 }
 $('btn-campagne').addEventListener('click', () => { aller('campagne'); afficherCampagne(); });
 $('btn-campagne-retour').addEventListener('click', () => { aller('accueil'); afficherAccueil(); });
+
+// ---------------------------------------------------------------- saisons et classement mondial
+const nomSaison = (cle) => t('saNom', partiesSaison(cle));
+const texteBadge = (b) => { const x = badgeSaison(b.rang); return x ? `${x.emoji} ${t(x.cle)} · ${nomSaison(b.saison)}` : ''; };
+/** creer : crée le profil en ligne s'il n'existe pas (pas sur l'accueil, où « Mes amis » le crée déjà). */
+async function lireSaison(cle, creer = true) {
+  const api = await obtenirEnLigne();
+  const brut = await api.saison(cle, creer ? pseudo() : '');
+  return brut ? normaliserSaison(brut, cle || saisonDe()) : null;
+}
+async function afficherSaisonAccueil() {
+  const p = $('saison-resume');
+  p.textContent = `${nomSaison(saisonDe())} · ${t('saJours', { n: joursRestants() })}`;
+  if (!pseudo()) return;
+  try {
+    const s = await lireSaison('', false);
+    if (!s) return;
+    const badge = s.badges[0] ? ` · ${texteBadge(s.badges[0])}` : '';
+    p.textContent = (s.moi ? t('saMoi', { r: s.moi.rang, t: s.total, p: s.moi.points }) : t('saPasEncore')) + badge;
+  } catch { /* hors ligne : on garde le nom de la saison */ }
+}
+let saisonVue = '';
+async function afficherSaison(cle) {
+  saisonVue = cle || saisonDe();
+  $('saison-nom').textContent = nomSaison(saisonVue);
+  const actuelle = saisonVue === saisonDe();
+  $('saison-jours').textContent = actuelle ? t('saJours', { n: joursRestants() }) : t('saTerminee');
+  $('btn-saison-prec').disabled = saisonVue <= SAISON_DEBUT;
+  $('btn-saison-suiv').disabled = actuelle;
+  const ol = $('saison-liste');
+  const moi = $('saison-moi');
+  let s;
+  try { s = await lireSaison(saisonVue); } catch {
+    moi.textContent = t('saHorsLigne'); ol.replaceChildren(); $('saison-badges').hidden = true; return;
+  }
+  if (saisonVue !== (cle || saisonDe())) return; // l'utilisateur a changé de saison entre-temps
+  if (!s) {
+    moi.textContent = pseudo() ? t('saSupprime') : t('errPseudo');
+    ol.replaceChildren(); $('saison-badges').hidden = true; return;
+  }
+  moi.textContent = s.moi ? t('saMoi', { r: s.moi.rang, t: s.total, p: s.moi.points }) : t('saPasEncore');
+  $('saison-badges').hidden = !s.badges.length;
+  $('saison-badges').replaceChildren(el('p', { class: 'attenue petit' }, t('saBadges')),
+    ...s.badges.map((b) => el('div', { class: 'badge-saison' }, texteBadge(b))));
+  const lignes = s.joueurs.map((x) => el('li', { class: x.moi ? 'moi' : '' },
+    el('span', { class: 'rang' }, ['🥇', '🥈', '🥉'][x.rang - 1] || `${x.rang}.`),
+    el('div', { class: 'qui' }, el('div', { class: 'nom' }, x.pseudo + (x.moi ? t('toi') : '')),
+      el('div', { class: 'attenue petit' }, t('saPoints', { p: x.points, v: x.victoires })))));
+  // Ma ligne, si je suis au-delà des 50 premiers
+  if (s.moi && !s.joueurs.some((x) => x.moi)) {
+    lignes.push(el('li', { class: 'moi' }, el('span', { class: 'rang' }, `${s.moi.rang}.`),
+      el('div', { class: 'qui' }, el('div', { class: 'nom' }, pseudo() + t('toi')),
+        el('div', { class: 'attenue petit' }, t('saPoints', { p: s.moi.points, v: s.moi.victoires })))));
+  }
+  ol.replaceChildren(...(lignes.length ? lignes : [el('li', { class: 'attenue petit' }, t('saVide'))]));
+}
+$('btn-saison').addEventListener('click', () => {
+  if (!pseudo()) return message('message-accueil', t('errPseudo'), true);
+  aller('saison'); afficherSaison('');
+});
+$('btn-saison-retour').addEventListener('click', () => { aller('accueil'); afficherAccueil(); });
+$('btn-saison-prec').addEventListener('click', () => afficherSaison(saisonVoisine(saisonVue, -1)));
+$('btn-saison-suiv').addEventListener('click', () => afficherSaison(saisonVoisine(saisonVue, 1)));
 
 // ---------------------------------------------------------------- partie du jour
 function lireJour() {

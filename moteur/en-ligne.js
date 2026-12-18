@@ -158,6 +158,15 @@ export function creerEnLigne(client, stockage) {
       return (await rpc(client, 'thaayam_jour_classement', { p_joueur: p.id, p_secret: p.secret, p_jour: jour })) || [];
     },
 
+    /** Classement mondial d'une saison (« AAAA-MM », vide = en cours) : { saison, actuelle, total, joueurs, moi, badges } ; null sans profil (ou données supprimées). */
+    async saison(cle = '', pseudo = '') {
+      // Le profil est créé avec le pseudo (pour entrer au classement), sauf si le joueur a supprimé ses données.
+      const brut = await lireBrut();
+      const p = brut && brut.supprime ? null : (await lireProfil()) || (pseudo ? await this.profil(pseudo) : null);
+      if (!p) return null;
+      return rpc(client, 'thaayam_saison', { p_joueur: p.id, p_secret: p.secret, p_saison: cle || '' });
+    },
+
     async ajouterAmi(codeAmi) {
       const p = await lireProfil();
       if (!p) throw new Error('Profil inconnu');

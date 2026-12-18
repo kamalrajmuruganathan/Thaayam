@@ -352,6 +352,7 @@ a.discret-lien { color: var(--accent); border: 1px solid var(--trait); }
 .liste-classement .rang { font-size: 1.4rem; min-width: 2ch; text-align: center; font-weight: 800; }
 .liste-classement .qui { min-width: 0; }
 .liste-classement .nom { font-weight: 700; }
+.badge-saison { font-weight: 700; padding: 4px 0; }
 .liste-parties button { flex-direction: column; align-items: flex-start; }
 #revoir-curseur { width: 100%; accent-color: var(--accent); min-height: 30px; padding: 0; border: none; background: none; }
 .controles-revoir { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

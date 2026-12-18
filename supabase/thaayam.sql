@@ -248,6 +248,7 @@ begin
       on conflict do nothing;
     perform thaayam_coter(p_code, (p_etat ->> 'gagnant')::int);
     perform thaayam_tournoi_fin(p_code, (p_etat ->> 'gagnant')::int);
+    perform thaayam_saison_partie(p_code);
   end if;
   return v_partie.version + 1;
 end $$;
@@ -749,6 +750,9 @@ begin
   if p_lancers is null or p_lancers not between 1 and 5000 then raise exception 'Résultat invalide'; end if;
   insert into thaayam_jour (joueur, jour, gagne, lancers) values (p_joueur, p_jour, coalesce(p_gagne, false), p_lancers)
     on conflict do nothing; -- seul le premier essai compte
+  if found then
+    perform thaayam_saison_ajouter(p_joueur, case when p_gagne then 5 else 1 end, coalesce(p_gagne, false), false);
+  end if;
 end $$;
 
 create or replace function public.thaayam_jour_classement(p_joueur uuid, p_secret uuid, p_jour date)
@@ -1046,3 +1050,107 @@ begin
 end $$;
 revoke all on function public.thaayam_supprimer(uuid, uuid) from public;
 grant execute on function public.thaayam_supprimer(uuid, uuid) to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Saisons et classement mondial : une saison = un mois (UTC, « AAAA-MM »), remise à zéro chaque mois.
+-- Points : partie en ligne gagnée +3, perdue +1 (au moins 2 profils dans la partie, 10 parties comptées par jour) ;
+-- partie du jour (premier essai) gagnée +5, perdue +1. Badges : 1er, 2e, 3e et top 10 des saisons terminées.
+-- ---------------------------------------------------------------------
+create table if not exists public.thaayam_saisons (
+  joueur       uuid not null references public.thaayam_joueurs(id) on delete cascade,
+  saison       text not null check (saison ~ '^\d{4}-\d{2}$'),
+  points       integer not null default 0,
+  victoires    integer not null default 0,
+  parties      integer not null default 0,
+  jour         date,
+  parties_jour integer not null default 0,
+  maj_le       timestamptz not null default now(),
+  primary key (joueur, saison)
+);
+create index if not exists thaayam_saisons_rang on public.thaayam_saisons (saison, points desc, victoires desc, maj_le);
+alter table public.thaayam_saisons enable row level security;
+revoke all on public.thaayam_saisons from anon, authenticated;
+
+create or replace function public.thaayam_saison_actuelle()
+returns text
+language sql stable
+as $$ select to_char(now() at time zone 'utc', 'YYYY-MM') $$;
+
+-- Ajoute des points de saison (usage interne). p_en_ligne : limité à 10 parties comptées par jour.
+create or replace function public.thaayam_saison_ajouter(p_joueur uuid, p_points integer, p_victoire boolean, p_en_ligne boolean)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_s   text := thaayam_saison_actuelle();
+  v_auj date := (now() at time zone 'utc')::date;
+  v_n   integer;
+begin
+  if p_joueur is null then return; end if;
+  insert into thaayam_saisons (joueur, saison) values (p_joueur, v_s) on conflict do nothing;
+  if p_en_ligne then
+    select case when jour = v_auj then parties_jour else 0 end into v_n
+      from thaayam_saisons where joueur = p_joueur and saison = v_s for update;
+    if v_n >= 10 then return; end if;
+    update thaayam_saisons set jour = v_auj, parties_jour = v_n + 1 where joueur = p_joueur and saison = v_s;
+  end if;
+  update thaayam_saisons
+     set points = points + p_points,
+         victoires = victoires + case when p_victoire then 1 else 0 end,
+         parties = parties + 1,
+         maj_le = now()
+   where joueur = p_joueur and saison = v_s;
+end $$;
+revoke all on function public.thaayam_saison_ajouter(uuid, integer, boolean, boolean) from public, anon, authenticated;
+
+-- Fin d'une partie en ligne : points de saison de chaque joueur qui a un profil (appelé par thaayam_jouer).
+create or replace function public.thaayam_saison_partie(p_code text)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare r record;
+begin
+  if (select count(*) from thaayam_resultats where code = p_code) < 2 then return; end if;
+  for r in select joueur, gagne from thaayam_resultats where code = p_code loop
+    perform thaayam_saison_ajouter(r.joueur, case when r.gagne then 3 else 1 end, r.gagne, true);
+  end loop;
+end $$;
+revoke all on function public.thaayam_saison_partie(text) from public, anon, authenticated;
+
+-- Classement d'une saison (par défaut la saison en cours) : 50 premiers, ma place, nombre de joueurs, mes badges.
+create or replace function public.thaayam_saison(p_joueur uuid, p_secret uuid, p_saison text)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+declare
+  v_s text := coalesce(nullif(p_saison, ''), thaayam_saison_actuelle());
+begin
+  perform thaayam_moi(p_joueur, p_secret);
+  if v_s !~ '^\d{4}-\d{2}$' then raise exception 'Saison invalide'; end if;
+  return (
+    with c as (
+      select s.joueur, j.pseudo, s.points, s.victoires, s.parties,
+             row_number() over (order by s.points desc, s.victoires desc, s.maj_le, s.joueur) as rang
+        from thaayam_saisons s join thaayam_joueurs j on j.id = s.joueur
+       where s.saison = v_s and s.points > 0
+    ), b as (
+      select x.saison, x.rang from (
+        select s.saison, s.joueur,
+               row_number() over (partition by s.saison order by s.points desc, s.victoires desc, s.maj_le, s.joueur) as rang
+          from thaayam_saisons s where s.saison < thaayam_saison_actuelle() and s.points > 0) x
+       where x.joueur = p_joueur and x.rang <= 10
+    )
+    select jsonb_build_object(
+      'saison', v_s,
+      'actuelle', thaayam_saison_actuelle(),
+      'total', (select count(*) from c),
+      'joueurs', coalesce((select jsonb_agg(jsonb_build_object('rang', rang, 'pseudo', pseudo, 'points', points,
+                    'victoires', victoires, 'parties', parties, 'moi', joueur = p_joueur) order by rang)
+                    from c where rang <= 50), '[]'::jsonb),
+      'moi', (select jsonb_build_object('rang', rang, 'points', points, 'victoires', victoires, 'parties', parties)
+                from c where joueur = p_joueur),
+      'badges', coalesce((select jsonb_agg(jsonb_build_object('saison', saison, 'rang', rang) order by saison desc) from b), '[]'::jsonb))
+  );
+end $$;
+revoke all on function public.thaayam_saison(uuid, uuid, text) from public;
+grant execute on function public.thaayam_saison(uuid, uuid, text) to anon, authenticated;
