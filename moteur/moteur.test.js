@@ -907,3 +907,30 @@ test('mode histoire : chapitres, étoiles, déblocage', async () => {
   assert.equal(vue.max, 36);
   assert.equal(texteEtoiles(2), '★★☆');
 });
+
+test('tutoriel : les 7 leçons se réussissent avec les dés imposés, progression gardée', async () => {
+  const { LECONS, NB_LECONS, departLecon, lancerTutoriel, etatLecon, normaliserTutoriel, noterLecon, prochaineLecon } = await import('./tutoriel.js');
+  assert.equal(NB_LECONS, 7);
+  for (let n = 0; n < NB_LECONS; n++) {
+    let e = departLecon(n, 'Kamal');
+    assert.equal(e.lecon, n);
+    assert.equal(etatLecon(e), 'en_cours', LECONS[n].cle);
+    let pas = 0;
+    while (etatLecon(e) === 'en_cours' && pas++ < 20) {
+      if (e.phase === 'lancer') e = lancer(e, Math.random, lancerTutoriel(e));
+      else { const c = coupsPossibles(e); e = jouer(e, c[0].pion, !!c[0].groupe, c[0].ival); }
+    }
+    assert.equal(etatLecon(e), 'reussi', LECONS[n].cle);
+  }
+  // Tour passé à l'adversaire sans réussite : leçon ratée.
+  const r = departLecon(4, 'Kamal');
+  assert.equal(etatLecon({ ...r, tour: 1 }), 'rate');
+  // Progression : sans doublon, triée, valeurs invalides ignorées.
+  assert.deepEqual(normaliserTutoriel(null), { faites: [] });
+  assert.deepEqual(normaliserTutoriel({ faites: [3, 3, 1, 9, -1, 'x'] }), { faites: [1, 3] });
+  let t = noterLecon(null, 0);
+  t = noterLecon(t, 2);
+  assert.equal(prochaineLecon(t), 1);
+  for (let n = 0; n < NB_LECONS; n++) t = noterLecon(t, n);
+  assert.equal(prochaineLecon(t), null);
+});

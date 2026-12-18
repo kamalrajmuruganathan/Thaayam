@@ -10,6 +10,7 @@ import { problemesDuJour, verifierProbleme, jourDe } from './moteur/problemes.js
 import { stylesPions, styleValide, decorPion } from './moteur/styles.js';
 import { nouvellePartieDuJour, lancerDuJour, coupOrdiDuJour, resultatDuJour, trierJour } from './moteur/jour.js';
 import { CHAPITRES, nouvellePartieCampagne, noterCampagne, etatCampagne, texteEtoiles } from './moteur/campagne.js';
+import { LECONS, NB_LECONS, departLecon, lancerTutoriel, etatLecon, normaliserTutoriel, noterLecon, prochaineLecon, CLE_STOCKAGE as CLE_TUTO } from './moteur/tutoriel.js';
 import { sons, sonActif, basculerSon, vibrationsActives, basculerVibrations, vibrer } from './sons.js';
 import { creerAppel, appelsPossibles } from './appel.js';
 import { nouvellePartieGuidee, lancerGuide, conseilGuide } from './moteur/guide.js';
@@ -156,6 +157,7 @@ function afficherAccueil() {
   afficherJour();
   afficherMesTournois();
   afficherCampagneAccueil();
+  afficherTutorielAccueil();
   $('btn-reprendre').hidden = !partieLocaleGardee();
   afficherStats();
   afficherReplays();
@@ -185,6 +187,7 @@ function noterStats(etat) {
   if (!session || etat.phase !== 'fini' || session.statsNotees === etat) return;
   session.statsNotees = etat;
   if (session.spectateur) return; // on regardait la partie d'un ami : rien à compter
+  if (session.mode === 'tuto') return; // leçon du tutoriel : rien à compter
   garderReplay(etat);
   const infos = session.mode === 'ligne'
     ? { mode: 'ligne', place: session.place, code: session.partie.code } : { mode: 'local' };
@@ -310,6 +313,46 @@ $('btn-tournoi-jouer').addEventListener('click', async () => {
   } catch (e) { message('message-tournoi-ecran', traduireErreur(e.message, t), true); }
 });
 $('btn-tournoi-retour').addEventListener('click', () => { clearInterval(minuteurTournoi); aller('accueil'); afficherAccueil(); });
+
+// ---------------------------------------------------------------- tutoriel (leçons pour débutants)
+function lireTutoriel() {
+  try { return normaliserTutoriel(JSON.parse(memoire.lire(CLE_TUTO) || 'null')); } catch { return normaliserTutoriel(null); }
+}
+function afficherTutorielAccueil() {
+  const tu = lireTutoriel();
+  const n = prochaineLecon(tu);
+  $('tutoriel-total').textContent = t('tuFaites', { n: tu.faites.length, t: NB_LECONS });
+  $('btn-tutoriel').textContent = n === null ? t('tuCommencer') : tu.faites.length ? t('tuContinuer', { n: n + 1 }) : t('tuCommencer');
+  $('btn-tutoriel').classList.toggle('principal', n !== null);
+}
+function ouvrirLecon(n) {
+  session = { mode: 'tuto', lecon: n, etat: departLecon(n, pseudo() || traduireNom('Rouge', t)), statut: 'en_cours' };
+  aller('jeu');
+  dessinerJeu();
+  parler(`${t(`${LECONS[n].cle}Texte`)} ${t(`${LECONS[n].cle}But`)}`);
+}
+function dessinerTutoriel() {
+  const actif = session && session.mode === 'tuto';
+  $('tutoriel').hidden = !actif;
+  if (!actif) return;
+  const l = LECONS[session.lecon];
+  $('tutoriel-titre').textContent = `${t('tuLecon', { n: session.lecon + 1, t: NB_LECONS })} · ${t(`${l.cle}Titre`)}`;
+  $('tutoriel-texte').textContent = t(`${l.cle}Texte`);
+  const fin = session.statut === 'reussi'
+    ? `✅ ${t(`${l.cle}Fin`)}${session.lecon + 1 === NB_LECONS ? ` ${t('tuFini')}` : ''}`
+    : session.statut === 'rate' ? `❌ ${t('tuRate')}` : `👉 ${t(`${l.cle}But`)}`;
+  $('tutoriel-but').textContent = fin;
+  $('tutoriel').className = `guide${session.statut === 'reussi' ? ' pb-bon' : session.statut === 'rate' ? ' pb-rate' : ''}`;
+  $('btn-tu-suivante').hidden = session.statut !== 'reussi';
+  $('btn-tu-suivante').textContent = session.lecon + 1 < NB_LECONS ? t('tuSuivante') : t('retour');
+}
+$('btn-tutoriel').addEventListener('click', () => ouvrirLecon(prochaineLecon(lireTutoriel()) ?? 0));
+$('btn-tu-recommencer').addEventListener('click', () => { if (session && session.mode === 'tuto') ouvrirLecon(session.lecon); });
+$('btn-tu-suivante').addEventListener('click', () => {
+  if (!session || session.mode !== 'tuto') return;
+  if (session.lecon + 1 < NB_LECONS) ouvrirLecon(session.lecon + 1);
+  else { session = null; aller('accueil'); afficherAccueil(); }
+});
 
 // ---------------------------------------------------------------- mode histoire
 function lireCampagne() {
@@ -1369,6 +1412,7 @@ function jePeuxJouer() {
   if (!e || e.phase === 'fini' || occupe || animation) return false;
   if (session.mode === 'local') return !e.joueurs[e.tour].ordi;
   if (session.mode === 'probleme') return !session.resultat && e.phase === 'deplacer';
+  if (session.mode === 'tuto') return session.statut === 'en_cours' && e.tour === 0;
   return e.tour === session.place;
 }
 
@@ -1689,6 +1733,18 @@ async function appliquer(nouvelEtat) {
     await montrer(avant, nouvelEtat);
     return;
   }
+  if (session.mode === 'tuto') {
+    const s0 = session;
+    await montrer(avant, nouvelEtat);
+    if (session !== s0) return;
+    s0.statut = etatLecon(s0.etat);
+    if (s0.statut === 'reussi') {
+      memoire.ecrire(CLE_TUTO, JSON.stringify(noterLecon(lireTutoriel(), s0.lecon)));
+      parler(t(`${LECONS[s0.lecon].cle}Fin`));
+    } else if (s0.statut === 'rate') parler(t('tuRate'));
+    dessinerJeu();
+    return;
+  }
   if (session.mode === 'probleme') {
     const s0 = session;
     const p = s0.liste[s0.index];
@@ -1741,7 +1797,8 @@ $('btn-lancer').addEventListener('click', () => {
   if (!jePeuxJouer() || session.etat.phase !== 'lancer') return;
   secouerDes();
   appliquer(session.etat.partieDuJour ? lancerDuJour(session.etat)
-    : lancer(session.etat, tirageAleatoire(), session.guide ? lancerGuide(session.etat) : null));
+    : lancer(session.etat, tirageAleatoire(), session.mode === 'tuto' ? lancerTutoriel(session.etat)
+      : session.guide ? lancerGuide(session.etat) : null));
 });
 $('btn-entrer').addEventListener('click', () => {
   const coup = coupsPossibles(session.etat).find((c) => c.depuis === -1 && !c.groupe && (c.ival == null || c.ival === session.ival));
@@ -1917,6 +1974,7 @@ function dessinerJeu() {
   dessinerBandeau(etat, g, moi, $('jeu-joueurs'));
   dessinerPlateau(etat, g, coups);
   dessinerProbleme(etat, g);
+  dessinerTutoriel();
   if (!animation || !$('des').classList.contains('roule')) dessinerDes(etat);
 
   // Partie guidée : le conseil du moment
@@ -1936,6 +1994,7 @@ function dessinerJeu() {
   }
   else if (session.mode === 'ligne' && etat.tour !== moi) consigne = t('tourDe', { nom: nomActif });
   else if (animation) consigne = t('pionAvance');
+  else if (session.mode === 'tuto' && session.statut !== 'en_cours') consigne = '';
   else if (actif.ordi) consigne = t('reflechit', { nom: nomActif });
   else if (session.mode === 'probleme') consigne = session.resultat ? '' : new Set(tousCoups.map((c) => c.valeur)).size > 1 ? t('choisisValeur') : t('touchePionBlanc');
   else if (etat.phase === 'lancer') consigne = session.mode === 'local' ? t('aToiLocal', { nom: nomActif }) : t('aToi');

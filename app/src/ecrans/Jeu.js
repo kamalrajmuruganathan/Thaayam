@@ -35,7 +35,7 @@ function Pulsation({ actif, children }) {
  * surAction(nouvelEtat) : applique / envoie le nouvel état.
  */
 export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter, surRejouer, surReglesJeu,
-  bulle, surReaction, surRevanche, revancheExiste, surPartager = null, guide = false, desRoulent = null, enMouvement = null, eclat = null, envols = null, secoue = 0, surRevoir = null, suggestion = null, enTete = null, bloque = false }) {
+  bulle, surReaction, surRevanche, revancheExiste, surPartager = null, guide = false, desRoulent = null, enMouvement = null, eclat = null, envols = null, secoue = 0, surRevoir = null, suggestion = null, enTete = null, bloque = false, lancerImpose = null }) {
   const c = useCouleurs();
   const theme = useTheme();
   const lumineux = themeLumineux(theme);
@@ -167,7 +167,7 @@ export default function Jeu({ etat, moi, occupe, message, surAction, surQuitter,
           {etat.phase !== 'fini' ? (
             <Pulsation actif={!!(peut && etat.phase === 'lancer' && !occupe)}>
               <Bouton principal titre={t('lancer')} desactive={!(peut && etat.phase === 'lancer')}
-                onPress={() => surAction(etat.partieDuJour ? lancerDuJour(etat) : lancer(etat, Math.random, guide ? lancerGuide(etat) : null))} />
+                onPress={() => surAction(etat.partieDuJour ? lancerDuJour(etat) : lancer(etat, Math.random, lancerImpose ? lancerImpose(etat) : guide ? lancerGuide(etat) : null))} />
             </Pulsation>
           ) : null}
           {entree ? <Bouton style={{ flex: 1 }} titre={t('entrerPion')} onPress={() => { setIval(null); surAction(jouer(etat, entree.pion, false, entree.ival)); }} /> : null}

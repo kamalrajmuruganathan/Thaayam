@@ -25,6 +25,7 @@ import { noterFin, resumeStats, normaliserStats, statsVides } from '../moteur/st
 import { noterPartie, normaliserProgression } from '../moteur/progression.js';
 import Progression, { ResumeProgression, GainPartie } from './src/ecrans/Progression';
 import Problemes from './src/ecrans/Problemes';
+import Tutoriel, { CarteTutoriel } from './src/ecrans/Tutoriel';
 import Tournoi, { CarteTournoi } from './src/ecrans/Tournoi';
 import Campagne, { CarteCampagne, lireCampagne } from './src/ecrans/Campagne';
 import { CHAPITRES, nouvellePartieCampagne, noterCampagne, texteEtoiles } from '../moteur/campagne.js';
@@ -70,6 +71,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
   const [retourRegles, setRetourRegles] = useState('accueil');
   const voirReglesJeu = () => { setRetourRegles(ecran); setEcran('regles'); };
   const [pseudo, setPseudo] = useState('');
+  const [tutoDepart, setTutoDepart] = useState(0);
   const [code, setCode] = useState('');
   const [tournoiCode, setTournoiCode] = useState(null);
   const [message, setMessage] = useState('');
@@ -516,7 +518,9 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
     setSession({ mode: 'local', etat: nouvellePartieCampagne(cleChapitre, pseudo.trim() || N('Rouge')) });
     setEcran('jeu');
   }
-  if (ecran === 'campagne') {
+  if (ecran === 'tutoriel') {
+    contenu = <Tutoriel key={`tu${tutoDepart}`} depart={tutoDepart} pseudo={pseudo.trim()} surRetour={() => setEcran('accueil')} surReglesJeu={voirReglesJeu} />;
+  } else if (ecran === 'campagne') {
     contenu = <Campagne surRetour={() => setEcran('accueil')} surJouer={jouerChapitre} />;
   } else if (ecran === 'tournoi' && tournoiCode) {
     contenu = <Tournoi code={tournoiCode} pseudo={pseudo.trim()} surRetour={() => setEcran('accueil')}
@@ -620,6 +624,7 @@ function Ecrans({ theme, choisirTheme, langue, choisirLangue, t }) {
         <Carte titre={t('apparence')}>
           <Choix options={THEMES.map(({ code: c2, icone }) => [c2, `${icone} ${t(c2)}`])} valeur={theme} onChange={choisirTheme} />
         </Carte>
+        <CarteTutoriel surOuvrir={(n) => { setTutoDepart(n); setEcran('tutoriel'); }} />
         <CarteCampagne surOuvrir={() => setEcran('campagne')} />
         <Carte titre={t('jrTitre')}>
           <Texte attenue style={{ fontSize: 13 }}>{t('jrAide')}</Texte>

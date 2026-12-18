@@ -41,6 +41,13 @@
 
       <p id="hors-ligne" class="message attenue" hidden data-i18n="horsLigne"></p>
 
+      <div id="carte-tutoriel" class="carte">
+        <h2 data-i18n="tuTitre">🎓 Apprendre à jouer</h2>
+        <p class="attenue petit" data-i18n="tuIntro"></p>
+        <p id="tutoriel-total"></p>
+        <button id="btn-tutoriel" class="principal" data-i18n="tuCommencer">Commencer</button>
+      </div>
+
       <div id="carte-invitations" class="carte" hidden>
         <h2 data-i18n="invitationsTitre">📨 Invitations</h2>
         <div id="liste-invitations" class="liste-parties"></div>
@@ -184,6 +191,15 @@
         <div class="ligne">
           <button id="btn-pb-solution" type="button" hidden data-i18n="pbVoirSolution">Voir la solution</button>
           <button id="btn-pb-suivant" type="button" class="principal" hidden data-i18n="pbSuivant">Problème suivant ▶</button>
+        </div>
+      </div>
+      <div id="tutoriel" class="guide" hidden>
+        <strong id="tutoriel-titre"></strong>
+        <p id="tutoriel-texte"></p>
+        <p id="tutoriel-but"></p>
+        <div class="ligne">
+          <button id="btn-tu-recommencer" type="button" data-i18n="tuRecommencer">Recommencer la leçon</button>
+          <button id="btn-tu-suivante" type="button" class="principal" hidden data-i18n="tuSuivante">Leçon suivante ▶</button>
         </div>
       </div>
       <div id="guide" class="guide" hidden>

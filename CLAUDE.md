@@ -49,6 +49,10 @@
   site `ouvrirSpectateur`, lien `?regarder=CODE`, bouton 👀 à côté de « Rejoindre » ; appli : `ouvrirEnLigne(code, -1, null, true)`,
   `Jeu` avec `moi = -1`). Partage d'une partie terminée : table `thaayam_partages` + RPC `thaayam_partager` (30 par jour,
   300 Ko max, gardé 180 jours) / `thaayam_partage` ; lien `?revoir=CODE` ouvre l'écran Revoir (avec l'analyse).
+- Tutoriel pour débutants : `moteur/tutoriel.js` (7 leçons `LECONS` : dés, Kaapal, sortir, relancer, couper, passage bloqué,
+  arriver ; positions préparées, dés imposés `lancerTutoriel`, `etatLecon` = reussi / rate / en_cours ; textes `<cle>Titre/Texte/But/Fin`),
+  stockage `thaayam:tutoriel` ({ faites }). Site : carte `#carte-tutoriel` + encadré `#tutoriel` (session `mode: 'tuto'`) ;
+  appli : `app/src/ecrans/Tutoriel.js` (`CarteTutoriel`, Jeu avec `lancerImpose`).
 - Partie guidée : `moteur/guide.js` (`conseilGuide`, `lancerGuide`). Classement : `moteur/classement.js`
   (tri par cote en ligne si le serveur la donne, puis victoires).
 - Progression (toutes les parties, sur l'appareil) : `moteur/progression.js` (`noterPartie`, `noterAnalyse`, XP et niveaux
